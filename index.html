@@ -2,8 +2,17 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Suno 歌詞產生器</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e4fa8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Suno 歌詞">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -67,6 +76,13 @@ pre.style{font:14.5px/1.6 "Noto Sans TC",sans-serif}
 .sample-note{font-size:13px;color:var(--mute);margin-top:12px}
 .history button{display:block;width:100%;text-align:start;margin-top:6px}
 @media(max-width:600px){.seal{width:52px;height:52px;font-size:13px}.sheet h2,.meta{margin-right:62px}}
+header.band{padding-top:max(clamp(20px,3vw,40px),env(safe-area-inset-top));padding-left:max(4vw,16px,env(safe-area-inset-left));padding-right:max(4vw,16px,env(safe-area-inset-right))}
+.updbar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10;width:min(560px,calc(100% - 24px));
+ display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--grad);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.updbar[hidden]{display:none}.updbar span{flex:1 1 200px}
+.updbar button{background:#fff;color:#163d8f;border-color:#fff;font-weight:700}.updbar button.ghost{background:transparent;color:#fff}
+footer.band{max-width:1280px;margin:0 auto;padding-top:0;padding-bottom:max(28px,env(safe-area-inset-bottom));color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+footer .copy{min-height:36px}
 @media(prefers-reduced-motion:no-preference){.sheet.fresh{animation:rise .5s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}}}
 </style>
 </head>
@@ -207,6 +223,18 @@ pre.style{font:14.5px/1.6 "Noto Sans TC",sans-serif}
   </article>
  </section>
 </main>
+
+<footer class="band" id="appFooter">
+ <span id="verText">網頁版</span>
+ <button class="copy" id="checkUpd" hidden>檢查更新</button>
+ <span id="iosTip" hidden>在 iPhone／iPad 安裝：用 Safari 開啟，按「分享」→「加入主畫面」。</span>
+</footer>
+
+<div class="updbar" id="updBar" role="status" hidden>
+ <span id="updText">有新版本可以使用。</span>
+ <button id="updNow">立即更新</button>
+ <button class="ghost" id="updLater">稍後</button>
+</div>
 
 <script>
 {
@@ -579,6 +607,64 @@ else {
 C.use('sample').then(s => { sample = s; if (!s) showKeyMode(); });
 C.use('downloads').then(d => { downloads = d; if (d && lastSong) $('dlBtn').hidden = false; });
 }
+}
+</script>
+<script>
+{
+/* ==========================================================
+   安裝與版本更新（PWA）
+   比喻：頁面是「店面」，Service Worker 是「倉庫管理員」。
+   管理員發現新貨（新版）時，店面跳出橫幅問客人要不要換新版。
+   ========================================================== */
+const $ = id => document.getElementById(id);
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (isIOS && !isStandalone) $('iosTip').hidden = false;
+
+const Updater = {
+  reg: null, reloading: false,
+  async askVersion(sw) {
+    if (!sw) return null;
+    return new Promise(ok => { const ch = new MessageChannel(); ch.port1.onmessage = e => ok(e.data); sw.postMessage('getVersion', [ch.port2]); setTimeout(() => ok(null), 2000); });
+  },
+  async showCurrent() {
+    const ready = await navigator.serviceWorker.ready;
+    const v = await this.askVersion(navigator.serviceWorker.controller || ready.active);
+    if (v) $('verText').textContent = `版本 ${v}` + (isStandalone ? '（已安裝）' : '');
+  },
+  async offer(worker) {
+    const v = await this.askVersion(worker);
+    $('updText').textContent = v ? `新版本 ${v} 已準備好。` : '有新版本可以使用。';
+    $('updBar').hidden = false;
+    $('updNow').onclick = () => { $('updNow').disabled = true; worker.postMessage('skipWaiting'); };
+  },
+  watch(reg) {
+    if (reg.waiting && navigator.serviceWorker.controller) this.offer(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing; if (!w) return;
+      w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) this.offer(w); });
+    });
+  },
+  async check(manual) {
+    if (!this.reg) return;
+    const btn = $('checkUpd'); if (manual) { btn.disabled = true; btn.textContent = '檢查中…'; }
+    try { await this.reg.update(); } catch {}
+    if (manual) setTimeout(() => { btn.disabled = false; btn.textContent = (this.reg.waiting || this.reg.installing) ? '檢查更新' : '已是最新版'; setTimeout(() => btn.textContent = '檢查更新', 2500); }, 1500);
+  },
+  async start() {
+    try { this.reg = await navigator.serviceWorker.register('sw.js'); } catch { return; }
+    $('checkUpd').hidden = false;
+    this.watch(this.reg); this.showCurrent();
+    // 新版接手後自動重新整理一次
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (this.reloading) return; this.reloading = true; location.reload(); });
+    // iPhone 上的安裝版很少自己檢查，所以每次回到畫面時都檢查一次
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.check(false); });
+  }
+};
+$('checkUpd').addEventListener('click', () => Updater.check(true));
+$('updLater').addEventListener('click', () => { $('updBar').hidden = true; });
+/* 只在一般網站（如 GitHub Pages）啟用；在 claude.ai 內開啟時略過 */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !window.claude) addEventListener('load', () => Updater.start());
 }
 </script>
 </body>
