@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suno 歌詞產生器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE：溫暖、童趣但工整，像一位老師把故事譜成歌
+   IDEA：一張「竹簡歌譜」——左邊是素材籃，右邊是寫好的歌詞箋，蓋上朱紅印章「詞」
+   PICTURE：右側歌詞箋本身（歌名、印章、曲風、分段歌詞），產生前顯示示範箋
+   COLOUR and TYPE：漸層藍 #1e4fa8→#3b8fe0 為主、宣紙白、朱砂 #d23a2a 為點綴；Noto Serif TC 標題 + Noto Sans TC 內文
+   LAYOUT：上方竹青色橫帶標題，下方兩欄（素材＋規則 / 歌詞箋），600px 以下改為單欄 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5fa,#0d1322);--paper:light-dark(#ffffff,#141d33);--ink:light-dark(#1b241f,#e8efe9);
+--mute:light-dark(#5a6478,#9fb0cf);--line:light-dark(#d5dbe8,#2a3a5c);
+--bamboo:light-dark(#1e4fa8,#4a8fe6);--bamboo-ink:#f4f8ff;--grad:linear-gradient(120deg,#163d8f 0%,#1f62c4 55%,#3fa0ea 100%);--seal:light-dark(#d23a2a,#e4553f);--soft:light-dark(#e6eefb,#1b2843)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.serif{font-family:"Noto Serif TC",serif}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{background:var(--grad);color:var(--bamboo-ink);padding-bottom:18px}
+header h1{margin:0;font-size:clamp(28px,4.4vw,44px);line-height:1.1;text-wrap:balance}
+header p{margin:6px 0 0;max-width:62ch;opacity:.9}
+main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;max-width:1280px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card+.card{margin-top:16px}
+h2{font-size:21px;margin:0 0 10px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{flex:1 1 auto}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button[aria-selected=true]{background:var(--grad);color:var(--bamboo-ink);border-color:var(--bamboo)}
+button.primary{background:var(--seal);color:#fff;border-color:var(--seal);font-weight:700;width:100%;font-size:17px}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--seal);outline-offset:2px}
+label{display:block;font-weight:500;margin:10px 0 4px}
+textarea,input[type=text],input[type=url],input[type=number]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:150px;resize:vertical}
+.hint{font-size:13.5px;color:var(--mute);margin:6px 0 0}
+.panel[hidden]{display:none}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.status{min-height:24px;font-size:14.5px;color:var(--mute);margin-top:10px}
+.status.err{color:var(--seal)}
+/* 歌詞箋 */
+.sheet{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,32px);
+ background-image:repeating-linear-gradient(90deg,transparent 0 46px,light-dark(#eaf0fa,#1a2540) 46px 47px)}
+.seal{position:absolute;top:18px;right:18px;width:64px;height:64px;border-radius:8px;background:var(--seal);color:#fff;display:grid;place-items:center;
+ font:900 15px/1.15 "Noto Serif TC",serif;text-align:center;transform:rotate(-6deg);box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.sheet h2{font-size:clamp(30px,4vw,44px);line-height:1.08;margin:0 84px 6px 0;text-wrap:balance}
+.meta{color:var(--mute);font-size:15px;margin:0 84px 14px 0}
+.block{margin-top:16px}
+.block h3{font-size:16px;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.block h3 small{font-family:"Noto Sans TC",sans-serif;font-weight:400;color:var(--mute);font-size:13px}
+.copy{min-height:36px;padding:4px 12px;font-size:14px}
+pre{white-space:pre-wrap;word-break:break-word;margin:0;font:16px/1.85 "Noto Serif TC",serif;background:light-dark(rgba(255,255,255,.75),rgba(0,0,0,.18));border-radius:10px;padding:12px 14px}
+pre.style{font:14.5px/1.6 "Noto Sans TC",sans-serif}
+.checks{list-style:none;padding:0;margin:0;font-size:14.5px}
+.checks li{padding:3px 0}.ok::before{content:"✓ ";color:var(--bamboo);font-weight:700}.bad::before{content:"✗ ";color:var(--seal);font-weight:700}
+.sample-note{font-size:13px;color:var(--mute);margin-top:12px}
+.history button{display:block;width:100%;text-align:start;margin-top:6px}
+@media(max-width:600px){.seal{width:52px;height:52px;font-size:13px}.sheet h2,.meta{margin-right:62px}}
+@media(prefers-reduced-motion:no-preference){.sheet.fresh{animation:rise .5s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}}}
+</style>
+</head>
+<body>
+<header class="band">
+ <h1>Suno 歌詞產生器</h1>
+ <p>放入一段故事、YouTube 影片、文章網址或影片圖片，產生可直接貼進 Suno 的歌名、曲風提示詞和分段歌詞。</p>
+</header>
+
+<main class="band">
+ <section>
+  <div class="card">
+   <h2>一、選擇素材</h2>
+   <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-kind="story" aria-selected="true">文章故事</button>
+    <button role="tab" data-kind="youtube" aria-selected="false">YouTube</button>
+    <button role="tab" data-kind="url" aria-selected="false">文章網址</button>
+    <button role="tab" data-kind="media" aria-selected="false">影片／圖片</button>
+   </div>
+
+   <div class="panel" data-panel="story">
+    <label for="storyText">貼上故事內容</label>
+    <textarea id="storyText" placeholder="例如：一位在夜市賣麵的阿嬤，四十年來每天清晨四點起床……"></textarea>
+   </div>
+
+   <div class="panel" data-panel="youtube" hidden>
+    <label for="ytUrl">YouTube 網址</label>
+    <input type="url" id="ytUrl" placeholder="https://www.youtube.com/watch?v=…">
+    <label for="ytText">影片字幕或內容摘要（必填）</label>
+    <textarea id="ytText" placeholder="在 YouTube 影片下方按「…更多」→「顯示轉錄稿」，全選複製後貼在這裡。"></textarea>
+    <p class="hint">網頁工具無法直接連到 YouTube 讀取影片，所以請貼上轉錄稿（字幕）。也可以到「影片／圖片」分頁上傳幾張影片截圖一起用。</p>
+   </div>
+
+   <div class="panel" data-panel="url" hidden>
+    <label for="pageUrl">文章網址</label>
+    <input type="url" id="pageUrl" placeholder="https://…">
+    <label for="pageText">文章內容（必填）</label>
+    <textarea id="pageText" placeholder="打開文章，全選（Ctrl+A）複製後貼在這裡。"></textarea>
+    <p class="hint">基於瀏覽器安全限制，網頁工具不能自己去讀別的網站，所以請把文章文字貼進來；網址會一起附上作為參考。</p>
+   </div>
+
+   <div class="panel" data-panel="media" hidden>
+    <label for="mediaFiles">上傳影片（1 支）或圖片（最多 8 張）</label>
+    <input type="file" id="mediaFiles" accept="image/*,video/*" multiple class="btn">
+    <p class="hint">影片會在你的瀏覽器裡平均擷取 6 張畫面送去分析（不會上傳整支影片）。聲音與對白無法分析，可在下方補充說明。</p>
+    <div class="thumbs" id="thumbs"></div>
+    <label for="mediaNote">補充說明（選填）</label>
+    <textarea id="mediaNote" style="min-height:90px" placeholder="例如：這是我們家過年祭祖的照片，阿公第一次教孫子拜拜。"></textarea>
+   </div>
+
+   <div class="status" id="status" aria-live="polite"></div>
+   <button class="primary" id="genBtn">產生歌詞、曲風、歌名</button>
+  </div>
+
+  <div class="card" id="keyCard" hidden>
+   <h2>Claude API 金鑰</h2>
+   <p class="hint" style="margin-top:0">這是 GitHub 線上版，需要填入你自己的 Anthropic API 金鑰才能產生歌詞。費用依用量另外計算，由你的 Anthropic 帳戶支付。</p>
+   <label for="apiKey">API 金鑰（sk-ant-…）</label>
+   <input type="text" id="apiKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-api03-…">
+   <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="rememberKey"> 記住在這台電腦的瀏覽器（公用電腦請勿勾選）</label>
+   <p class="hint">金鑰只會從你的瀏覽器直接送到 Anthropic，不會經過其他伺服器。申請網址：<a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a></p>
+  </div>
+
+  <div class="card">
+   <h2>二、創作規則</h2>
+   <p class="hint" style="margin-top:0">以下是預設值，修改後會記在這台電腦的瀏覽器裡。</p>
+   <details id="rulesBox">
+    <summary>展開修改規則</summary>
+    <div class="grid2">
+     <div><label for="r_lyricist">作詞</label><input type="text" id="r_lyricist"></div>
+     <div><label for="r_duration">歌曲長度</label><input type="text" id="r_duration"></div>
+     <div><label for="r_min">每句最少字數</label><input type="number" id="r_min" min="3" max="15"></div>
+     <div><label for="r_max">每句最多字數</label><input type="number" id="r_max" min="3" max="15"></div>
+     <div><label for="r_per">每段句數</label><input type="number" id="r_per" min="2" max="8"></div>
+    </div>
+    <label for="r_form">詩詞格式</label><input type="text" id="r_form">
+    <label for="r_mood">語氣風格</label><input type="text" id="r_mood">
+    <label for="r_arc">情感轉折（依序）</label><input type="text" id="r_arc">
+    <label for="r_base">精神基調</label><textarea id="r_base" style="min-height:70px"></textarea>
+    <label for="r_life">融入的生活主題</label><input type="text" id="r_life">
+    <label for="r_inst">主要樂器</label><input type="text" id="r_inst">
+    <label for="r_voice">人聲配置</label><input type="text" id="r_voice">
+    <label for="r_struct">歌曲結構</label><input type="text" id="r_struct">
+    <label for="r_style">曲風提示詞基底（Style of Music）</label><textarea id="r_style" style="min-height:120px"></textarea>
+    <label for="r_ban">禁用字詞（以頓號或逗號分隔）</label><input type="text" id="r_ban">
+    <label for="r_extra">其他要求</label><textarea id="r_extra" style="min-height:70px"></textarea>
+    <div class="row"><button id="saveRules">儲存規則</button><button id="resetRules">恢復預設</button></div>
+   </details>
+  </div>
+
+  <div class="card history" id="historyCard" hidden>
+   <h2>最近產生的歌</h2>
+   <div id="historyList"></div>
+  </div>
+ </section>
+
+ <section>
+  <article class="sheet" id="sheet">
+   <div class="seal" id="sealText">詞<br>吳玉柱</div>
+   <h2 id="outTitle">燈下麵香</h2>
+   <p class="meta" id="outMeta">詞：吳玉柱　產生日期：2026年11月30日 00:23</p>
+
+   <div class="block">
+    <h3>曲風提示詞 Style of Music <button class="copy" data-copy="outStyle">複製</button></h3>
+    <pre class="style" id="outStyle">4-minute epic Chinese Guofeng, Xianxia cinematic, progressive structure, emotional bamboo flute, dynamic guzheng, snare drum groove, children choir intro, boy and girl child vocals, male and female vocal duet, uplifting and powerful chorus</pre>
+   </div>
+
+   <div class="block">
+    <h3>歌詞 Lyrics <small id="outCount"></small><button class="copy" data-copy="outLyrics">複製</button></h3>
+    <pre id="outLyrics">[Intro: Children Choir, bamboo flute]
+清晨巷口炊煙起
+小手牽著阿嬤衣
+
+[Verse 1: Boy Vocal, guzheng]
+天還未亮燈先亮
+一鍋清湯慢慢香
+迷路孩子站門旁
+不知明天在何方
+
+[Chorus: Duet + Choir, snare drum]
+一碗麵裡有太陽
+笑聲落在湯匙上
+給出去的暖心腸
+回到心裡變成光</pre>
+   </div>
+
+   <div class="block" id="checkBlock" hidden>
+    <h3>規則檢查</h3>
+    <ul class="checks" id="checks"></ul>
+   </div>
+
+   <div class="row">
+    <button class="copy" id="copyAll">複製全部</button>
+    <button class="copy" id="dlBtn" hidden>下載 .txt</button>
+    <button class="copy" id="againBtn" hidden>同素材再寫一首</button>
+   </div>
+   <p class="sample-note" id="sampleNote">這是示範箋，按下「產生」後會換成你的歌。</p>
+  </article>
+ </section>
+</main>
+
+<script>
+{
+/* ==========================================================
+   領域模型（Domain Model）
+   比喻：這個工具像一間「作詞工作室」
+   - 素材 Material：客人帶來的食材（故事、字幕、文章、圖片）
+   - 創作規則 CreationRules：工作室的食譜（字數、樂器、人聲…）
+   - 作詞顧問 LyricistAdvisor：主廚，拿食材照食譜寫歌（呼叫 Claude）
+   - 歌曲 Song：端出來的菜（歌名、曲風、歌詞、日期）
+   - 規則檢查員 RuleInspector：上菜前的品管（字數、禁用字）
+   ========================================================== */
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+/* ---------- 創作規則：預設值 ---------- */
+const DEFAULT_RULES = {
+  lyricist: '吳玉柱',
+  duration: '約四分多鐘',
+  minChars: 7, maxChars: 9, linesPerStanza: 4,
+  form: '仿古七言絕句結構，每句七至九字，四句一段',
+  mood: '正向、純真、歡樂，富有兒歌般天真歡笑的童趣（赤子之心）',
+  arc: '迷惘、轉念、付出、知足',
+  base: '以一個凡人從平凡到蛻變、歷經殘酷仍堅韌不放棄的成長精神為基調（參考《凡人修仙傳》韓立的心路，但只取精神，不引用原著情節、人名、詞句），對比真實生活。',
+  life: '生活哲學、宗教信仰、節慶祭典、傳統禮俗',
+  instruments: '古箏、小鼓、竹笛',
+  voices: '男童音、女童音、年輕男女對唱、合唱（童聲合唱開場）',
+  structure: '[Intro] → [Verse 1] → [Pre-Chorus] → [Chorus] → [Verse 2] → [Pre-Chorus] → [Chorus] → [Bridge] → [Instrumental Break] → [Verse 3] → [Final Chorus] → [Outro]',
+  styleBase: '4-minute epic Chinese Guofeng, Xianxia cinematic, progressive structure, emotional bamboo flute, dynamic guzheng, war drums build-up, children choir intro, male and female vocal duet, uplifting and powerful chorus.\nModern Chinese Guofeng, Xianxia cinematic epic, uplifting orchestra, mixed duet (male and female), hopeful and powerful, emotional bamboo flute, driving guzheng, energetic drums, pop rock hybrid.',
+  banned: '仙、修仙、哈哈、呵呵、嘻嘻、虛無、虛空、空虛',
+  extra: '完全避開原著版權（意譯與重組，不抄原句）；歌詞避免無意義的笑聲狀聲詞與虛無字眼。'
+};
+const RULE_FIELDS = { lyricist:'r_lyricist', duration:'r_duration', minChars:'r_min', maxChars:'r_max', linesPerStanza:'r_per',
+  form:'r_form', mood:'r_mood', arc:'r_arc', base:'r_base', life:'r_life', instruments:'r_inst', voices:'r_voice',
+  structure:'r_struct', styleBase:'r_style', banned:'r_ban', extra:'r_extra' };
+
+class CreationRules {
+  constructor(data) { Object.assign(this, DEFAULT_RULES, data || {}); }
+  static load() { return new CreationRules(store.get('suno.rules', null)); }
+  save() { store.set('suno.rules', { ...this }); }
+  get bannedList() { return String(this.banned).split(/[、,，\s]+/).map(s => s.trim()).filter(Boolean); }
+  /* 把規則翻譯成給 Claude 的「食譜」 */
+  toBrief() {
+    return [
+      `作詞：${this.lyricist}`,
+      `長度：${this.duration}（歌詞份量需足以撐起這個長度，約 10～12 個段落）`,
+      `格式：${this.form}；每句 ${this.minChars}～${this.maxChars} 個中文字；每段 ${this.linesPerStanza} 句`,
+      `語氣：${this.mood}`,
+      `情感轉折：依序融入「${this.arc}」`,
+      `精神基調：${this.base}`,
+      `生活主題：自然融入「${this.life}」的真實生活對比`,
+      `主要樂器：${this.instruments}`,
+      `人聲配置：${this.voices}`,
+      `結構：${this.structure}`,
+      `禁用字詞（歌名與歌詞都絕對不可出現）：${this.bannedList.join('、')}`,
+      `其他：${this.extra}`
+    ].join('\n');
+  }
+}
+
+/* ---------- 素材 ---------- */
+class Material {
+  constructor(kind, { text = '', url = '', images = [] } = {}) { Object.assign(this, { kind, text: text.trim(), url: url.trim(), images }); }
+  static LABEL = { story: '文章故事', youtube: 'YouTube 影片字幕', url: '網路文章', media: '影片畫面／圖片' };
+  validate() {
+    if (this.kind === 'media') { if (!this.images.length) return '請先上傳影片或圖片。'; return ''; }
+    if (this.text.length < 20) return this.kind === 'story' ? '請貼上至少 20 個字的故事。' : '請貼上影片字幕或文章內容（至少 20 字），工具無法自行讀取網址。';
+    return '';
+  }
+  toPromptBlock() {
+    const head = `素材類型：${Material.LABEL[this.kind]}` + (this.url ? `\n來源網址（僅供參考）：${this.url}` : '');
+    const body = this.kind === 'media'
+      ? `附上 ${this.images.length} 張圖片（若是影片則為依時間順序擷取的畫面）。請從畫面中的人物、場景、動作、節慶或禮俗線索推想故事。` + (this.text ? `\n使用者補充：${this.text}` : '')
+      : `內容：\n"""\n${this.text.slice(0, 12000)}\n"""`;
+    return head + '\n' + body;
+  }
+}
+
+/* ---------- 歌曲 ---------- */
+class Song {
+  constructor({ title, style, lyrics, lyricist, createdAt }) { Object.assign(this, { title, style, lyrics, lyricist, createdAt }); }
+  static formatDate(d) {
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}年${p(d.getMonth() + 1)}月${p(d.getDate())}日 ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  get dateText() { return Song.formatDate(new Date(this.createdAt)); }
+  get metaLine() { return `詞：${this.lyricist}　產生日期：${this.dateText}`; }
+  toText() { return `歌曲名稱：${this.title}\n${this.metaLine}\n\n【Style of Music】\n${this.style}\n\n【Lyrics】\n${this.lyrics}\n`; }
+}
+
+/* ---------- 規則檢查員 ---------- */
+const RuleInspector = {
+  lyricLines(lyrics) {
+    return lyrics.split('\n').map(s => s.trim()).filter(s => s && !/^\[.*\]$/.test(s) && !/^\(.*\)$|^（.*）$/.test(s));
+  },
+  hanCount(s) { return (s.replace(/[（(][^）)]*[）)]/g, '').match(/[㐀-鿿]/g) || []).length; },
+  inspect(song, rules) {
+    const lines = this.lyricLines(song.lyrics);
+    const off = lines.filter(l => { const n = this.hanCount(l); return n < rules.minChars || n > rules.maxChars; });
+    const all = song.title + '\n' + song.lyrics;
+    const hits = rules.bannedList.filter(w => all.includes(w));
+    const tags = (song.lyrics.match(/^\[[^\]]+\]/gm) || []).length;
+    return { lines, off, hits, tags, chars: song.lyrics.length };
+  }
+};
+
+/* ---------- Claude 閘道 ----------
+   比喻：同一位主廚，可以走「claude.ai 內部通道」或「自備鑰匙的大門（API 金鑰）」進廚房。
+   兩個閘道都提供同一個 askJson()，作詞顧問不用管走哪扇門。 */
+const JsonText = {
+  parse(text) {
+    const t = String(text || '').replace(/^```(?:json)?\s*|\s*```$/g, '');
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a < 0 || b <= a) throw { message: 'Claude 回傳的格式不正確，請再試一次。' };
+    return JSON.parse(t.slice(a, b + 1));
+  }
+};
+class ArtifactGateway {               // 在 claude.ai 上開啟時使用
+  constructor(sample) { this.sample = sample; }
+  async askJson(prompt, { images = [], heavy = true } = {}) {
+    const opts = { modelTier: heavy ? 'complex' : 'default', cache: false };
+    if (images.length) opts.images = images;
+    return this.sample.json(prompt, opts);
+  }
+}
+class ApiKeyGateway {                 // 在 GitHub Pages 等一般網站使用（自備金鑰）
+  static SDK_URL = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.8.0/+esm';
+  constructor(apiKey) { this.apiKey = apiKey; }
+  static async blobToBase64(blob) {
+    const buf = new Uint8Array(await blob.arrayBuffer()); let bin = '';
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  async client() {
+    if (!this._client) {
+      const mod = await import(ApiKeyGateway.SDK_URL);
+      const Anthropic = mod.default || mod.Anthropic;
+      // 金鑰由使用者自己提供，直接從瀏覽器呼叫 Anthropic
+      this._client = new Anthropic({ apiKey: this.apiKey, dangerouslyAllowBrowser: true });
+    }
+    return this._client;
+  }
+  async askJson(prompt, { images = [], heavy = true } = {}) {
+    const client = await this.client();
+    const content = [];
+    for (const b of images) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await ApiKeyGateway.blobToBase64(b) } });
+    content.push({ type: 'text', text: prompt });
+    const stream = client.beta.messages.stream({
+      model: 'claude-opus-5-5', max_tokens: 16000,
+      output_config: { effort: heavy ? 'high' : 'medium' },
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',   // 被拒絕時自動改用備援模型
+      messages: [{ role: 'user', content }]
+    });
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === 'refusal') throw { message: '這次的素材被 Claude 拒絕處理，請換個素材或改寫內容再試。' };
+    return JsonText.parse(msg.content.filter(c => c.type === 'text').map(c => c.text).join(''));
+  }
+}
+
+/* ---------- 作詞顧問（呼叫 Claude） ---------- */
+class LyricistAdvisor {
+  constructor(gateway) { this.gateway = gateway; }
+  buildPrompt(material, rules, previousTitle) {
+    return `你是一位精通古典詩詞與現代音樂編排的 AI 音樂顧問，專長是設計 Suno AI 的歌詞與提示詞。
+請把使用者提供的素材，轉化為一首「在故事中找到人生價值」的歌。全部歌詞使用繁體中文。
+
+【創作規則】
+${rules.toBrief()}
+
+【素材】
+${material.toPromptBlock()}
+
+【輸出要求】
+1. 歌名：2～8 個字，有詩意、正向。${previousTitle ? `不要與上一首「${previousTitle}」重複，請換一個角度寫。` : ''}
+2. 曲風 style：英文，以下面的基底為主，依故事情緒微調並加入主要樂器（guzheng, snare drum, bamboo flute）與人聲配置（boy and girl child vocals, young male and female duet, children choir），總長不超過 900 個字元：
+${rules.styleBase}
+3. 歌詞 lyrics：每個段落前放一行 Suno 結構標籤，標籤內用英文標註人聲與樂器，例如 [Verse 1: Boy Vocal, guzheng]、[Chorus: Duet + Children Choir, snare drum]、[Instrumental Break: bamboo flute solo]。純樂器段落可只有標籤或一行括號提示。每段 ${rules.linesPerStanza} 句、每句 ${rules.minChars}～${rules.maxChars} 字，一句一行，句中不要加標點。
+4. 歌詞中不可出現禁用字詞，也不可出現作詞人或日期。
+
+只回傳 JSON，不要其他文字：{"title":"…","style":"…","lyrics":"…"}`;
+  }
+  async compose(material, rules, previousTitle) {
+    const v = await this.gateway.askJson(this.buildPrompt(material, rules, previousTitle), { images: material.images, heavy: true });
+    return this.toSong(v, rules);
+  }
+  /* 若違反禁用字，請 Claude 修一次（只修一次，不無限重試） */
+  async repair(song, report, rules) {
+    const prompt = `下面是一首 Suno 歌詞，請只修改有問題的句子，其他保持不變。
+問題：${report.hits.length ? `出現禁用字詞「${report.hits.join('、')}」，請改用其他意思相近的字。` : ''}${report.off.length ? `以下句子字數不在 ${rules.minChars}～${rules.maxChars} 字之間，請調整：${report.off.join('／')}` : ''}
+禁用字詞：${rules.bannedList.join('、')}
+歌名：${song.title}
+歌詞：
+${song.lyrics}
+
+只回傳 JSON：{"title":"…","style":${JSON.stringify(song.style)},"lyrics":"…"}`;
+    const v = await this.gateway.askJson(prompt, { heavy: false });
+    return this.toSong({ ...v, style: song.style }, rules);
+  }
+  toSong(v, rules) {
+    if (!v || typeof v.lyrics !== 'string' || !v.lyrics.trim()) throw { message: 'Claude 沒有回傳歌詞，請再試一次。' };
+    return new Song({ title: String(v.title || '無題').trim(), style: String(v.style || rules.styleBase).trim(),
+      lyrics: v.lyrics.trim(), lyricist: rules.lyricist, createdAt: Date.now() });
+  }
+}
+
+/* ---------- 媒體處理：圖片縮圖、影片擷取畫面 ---------- */
+const MediaKit = {
+  MAX_SIDE: 1024,
+  canvasToBlob(c) { return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); },
+  drawScaled(src, w, h) {
+    const k = Math.min(1, this.MAX_SIDE / Math.max(w, h)); const c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c;
+  },
+  async image(file) {
+    const url = URL.createObjectURL(file);
+    try { const img = new Image(); img.src = url; await img.decode(); return await this.canvasToBlob(this.drawScaled(img, img.naturalWidth, img.naturalHeight)); }
+    finally { URL.revokeObjectURL(url); }
+  },
+  async videoFrames(file, count = 6) {
+    const url = URL.createObjectURL(file); const v = document.createElement('video');
+    v.muted = true; v.preload = 'auto'; v.src = url;
+    try {
+      await new Promise((ok, bad) => { v.onloadeddata = ok; v.onerror = () => bad({ message: '這個影片格式瀏覽器讀不了，請改上傳 mp4，或改傳截圖。' }); });
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        v.currentTime = v.duration * (i + 0.5) / count;
+        await new Promise(ok => { v.onseeked = ok; });
+        out.push(await this.canvasToBlob(this.drawScaled(v, v.videoWidth, v.videoHeight)));
+      }
+      return out;
+    } finally { URL.revokeObjectURL(url); }
+  }
+};
+
+/* ==========================================================
+   畫面（UI）：只負責顯示與收集輸入
+   ========================================================== */
+let kind = 'story', mediaBlobs = [], rules = CreationRules.load(), lastSong = null, lastMaterial = null, sample = null, downloads = null;
+
+function setStatus(msg, err) { const s = $('status'); s.textContent = msg; s.className = 'status' + (err ? ' err' : ''); }
+
+/* 分頁切換 */
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-kind]'); if (!b) return;
+  kind = b.dataset.kind;
+  for (const t of $('tabs').children) t.setAttribute('aria-selected', String(t === b));
+  for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.panel !== kind;
+});
+
+/* 規則表單 */
+function fillRules() { for (const [k, id] of Object.entries(RULE_FIELDS)) $(id).value = rules[k]; $('sealText').innerHTML = ''; $('sealText').append('詞', document.createElement('br'), rules.lyricist.slice(0, 4)); }
+function readRules() {
+  const d = {}; for (const [k, id] of Object.entries(RULE_FIELDS)) d[k] = $(id).type === 'number' ? Number($(id).value) || DEFAULT_RULES[k] : $(id).value;
+  return new CreationRules(d);
+}
+$('saveRules').addEventListener('click', () => { rules = readRules(); rules.save(); fillRules(); setStatus('規則已儲存。'); });
+$('resetRules').addEventListener('click', () => { rules = new CreationRules(); rules.save(); fillRules(); setStatus('已恢復預設規則。'); });
+fillRules();
+
+/* 上傳影片或圖片 */
+$('mediaFiles').addEventListener('change', async e => {
+  const files = [...e.target.files]; mediaBlobs = []; $('thumbs').innerHTML = '';
+  if (!files.length) return;
+  setStatus('正在處理檔案…');
+  try {
+    const video = files.find(f => f.type.startsWith('video/'));
+    if (video) mediaBlobs = await MediaKit.videoFrames(video);
+    else for (const f of files.filter(f => f.type.startsWith('image/')).slice(0, 8)) mediaBlobs.push(await MediaKit.image(f));
+    for (const b of mediaBlobs) { const img = document.createElement('img'); img.src = URL.createObjectURL(b); img.alt = '素材畫面'; $('thumbs').append(img); }
+    setStatus(video ? `已從影片擷取 ${mediaBlobs.length} 張畫面。` : `已載入 ${mediaBlobs.length} 張圖片${files.length > 8 ? '（只取前 8 張）' : ''}。`);
+  } catch (err) { setStatus(err.message || '檔案處理失敗。', true); }
+});
+
+function collectMaterial() {
+  if (kind === 'story') return new Material('story', { text: $('storyText').value });
+  if (kind === 'youtube') return new Material('youtube', { text: $('ytText').value, url: $('ytUrl').value });
+  if (kind === 'url') return new Material('url', { text: $('pageText').value, url: $('pageUrl').value });
+  return new Material('media', { text: $('mediaNote').value, images: mediaBlobs });
+}
+
+/* 顯示歌曲與檢查結果 */
+function renderSong(song) {
+  $('outTitle').textContent = song.title; $('outMeta').textContent = song.metaLine;
+  $('outStyle').textContent = song.style; $('outLyrics').textContent = song.lyrics;
+  const r = RuleInspector.inspect(song, rules);
+  $('outCount').textContent = `${r.chars} 字元`;
+  const items = [
+    [r.hits.length === 0, r.hits.length ? `出現禁用字詞：${r.hits.join('、')}` : '沒有禁用字詞'],
+    [r.off.length === 0, r.off.length ? `${r.off.length} 句不在 ${rules.minChars}～${rules.maxChars} 字：${r.off.slice(0, 3).join('／')}${r.off.length > 3 ? '…' : ''}` : `${r.lines.length} 句都在 ${rules.minChars}～${rules.maxChars} 字之間`],
+    [r.tags >= 8, `${r.tags} 個結構標籤${r.tags < 8 ? '（偏少，可能不到四分鐘）' : ''}`],
+    [r.chars <= 3000, r.chars <= 3000 ? '歌詞長度在 Suno 上限 3000 字元內' : '歌詞超過 3000 字元，Suno 可能截斷'],
+    [song.style.length <= 1000, `曲風提示詞 ${song.style.length} 字元${song.style.length > 1000 ? '，超過 Suno 上限 1000' : ''}`]
+  ];
+  $('checks').innerHTML = '';
+  for (const [ok, text] of items) { const li = document.createElement('li'); li.className = ok ? 'ok' : 'bad'; li.textContent = text; $('checks').append(li); }
+  $('checkBlock').hidden = false; $('sampleNote').hidden = true; $('againBtn').hidden = false; $('dlBtn').hidden = !downloads;
+  const s = $('sheet'); s.classList.remove('fresh'); void s.offsetWidth; s.classList.add('fresh');
+}
+
+/* 歷史紀錄（存最近 8 首） */
+function renderHistory() {
+  const list = store.get('suno.history', []); $('historyCard').hidden = !list.length; $('historyList').innerHTML = '';
+  list.forEach(d => { const song = new Song(d); const b = document.createElement('button'); b.textContent = `${song.title}　${song.dateText}`;
+    b.addEventListener('click', () => { lastSong = song; renderSong(song); $('sheet').scrollIntoView({ behavior: 'smooth' }); }); $('historyList').append(b); });
+}
+function remember(song) { const list = store.get('suno.history', []); list.unshift({ ...song }); store.set('suno.history', list.slice(0, 8)); renderHistory(); }
+renderHistory();
+
+/* 產生 */
+async function generate(material, previousTitle) {
+  const problem = material.validate(); if (problem) return setStatus(problem, true);
+  const gateway = pickGateway(); if (!gateway) return;
+  rules = readRules();
+  const btns = [$('genBtn'), $('againBtn')]; btns.forEach(b => b.disabled = true);
+  try {
+    setStatus('作詞中，約需 30～60 秒…');
+    const advisor = new LyricistAdvisor(gateway);
+    let song = await advisor.compose(material, rules, previousTitle);
+    const report = RuleInspector.inspect(song, rules);
+    if (report.hits.length || report.off.length > 2) { setStatus('正在修正不符合規則的句子…'); try { song = await advisor.repair(song, report, rules); } catch {} }
+    lastSong = song; lastMaterial = material; renderSong(song); remember(song);
+    setStatus('完成！可以複製貼到 Suno 的「Custom」模式。');
+    if (matchMedia('(max-width:900px)').matches) $('sheet').scrollIntoView({ behavior: 'smooth' });
+  } catch (err) {
+    const code = err && err.code;
+    const st = err && err.status;
+    setStatus(code === 'not_granted' ? '尚未允許此頁面使用 Claude。'
+      : (code === 'rate_limited' || st === 429) ? '使用太頻繁，請稍等一分鐘再試。'
+      : st === 401 ? 'API 金鑰無效，請確認是否複製完整。'
+      : st === 400 && /credit/i.test(err.message || '') ? 'Anthropic 帳戶餘額不足，請先到 console.anthropic.com 儲值。'
+      : (err && err.message) || '產生失敗，請再試一次。', true);
+  } finally { btns.forEach(b => b.disabled = false); }
+}
+$('genBtn').addEventListener('click', () => generate(collectMaterial()));
+$('againBtn').addEventListener('click', () => generate(lastMaterial || collectMaterial(), lastSong && lastSong.title));
+
+/* 複製與下載 */
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); const o = btn.textContent; btn.textContent = '已複製'; setTimeout(() => btn.textContent = o, 1500); }
+  catch { setStatus('瀏覽器不允許複製，請手動選取文字複製。', true); }
+}
+for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', () => copyText($(b.dataset.copy).textContent, b));
+$('copyAll').addEventListener('click', e => copyText(lastSong ? lastSong.toText() : `歌曲名稱：${$('outTitle').textContent}\n${$('outMeta').textContent}\n\n【Style of Music】\n${$('outStyle').textContent}\n\n【Lyrics】\n${$('outLyrics').textContent}`, e.currentTarget));
+$('dlBtn').addEventListener('click', async () => {
+  if (!downloads || !lastSong) return;
+  try { await downloads.save({ filename: `${lastSong.title}.txt`, data: lastSong.toText() }); } catch { setStatus('下載被取消或不允許。', true); }
+});
+
+/* 示範箋日期用現在時間 */
+$('outMeta').textContent = `詞：${rules.lyricist}　產生日期：${Song.formatDate(new Date())}`;
+
+/* 連接 Claude 能力 */
+/* 決定走哪個閘道：claude.ai 內有 sample 就用它，否則請使用者填 API 金鑰 */
+function showKeyMode() { $('keyCard').hidden = false; }
+function pickGateway() {
+  if (sample) return new ArtifactGateway(sample);
+  const key = $('apiKey').value.trim();
+  if (!key) { showKeyMode(); setStatus('請先在下方填入 Anthropic API 金鑰。', true); $('apiKey').focus(); return null; }
+  if ($('rememberKey').checked) store.set('suno.apiKey', key); else store.set('suno.apiKey', '');
+  return new ApiKeyGateway(key);
+}
+{ const k = store.get('suno.apiKey', ''); if (k) { $('apiKey').value = k; $('rememberKey').checked = true; } }
+const C = window.claude;
+if (!C || typeof C.use !== 'function') showKeyMode();
+else {
+C.use('sample').then(s => { sample = s; if (!s) showKeyMode(); });
+C.use('downloads').then(d => { downloads = d; if (d && lastSong) $('dlBtn').hidden = false; });
+}
+}
+</script>
+</body>
+</html>
