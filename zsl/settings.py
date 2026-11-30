@@ -60,6 +60,7 @@ def _mariadb_candidates():
     yield os.environ.get("ZSL_MARIADB_BIN", "")
     yield os.path.join(program_dir(), "mariadb", "bin")                                    # Windows 安裝版
     yield os.path.join(program_dir(), "packaging", "mariadb", "bin")                       # 開發時
+    yield os.path.join(program_dir(), "packaging", "mariadb-mac", "bin")                   # 開發時（Mac）
     yield os.path.normpath(os.path.join(program_dir(), "..", "Resources", "mariadb", "bin"))  # macOS .app
     yield r"C:\mariadb\bin"
     pf = os.environ.get("ProgramFiles", r"C:\Program Files")
