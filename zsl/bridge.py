@@ -109,7 +109,8 @@ def call(tool, args=None, timeout=240):
 def status():
     info = _info()
     up = bool(info and _alive(info))
-    st = dict(installed=installed(), running=up, logged_in=False, screen=False)
+    st = dict(installed=installed(), running=up, logged_in=False, screen=False,
+              headless=can_import_headless(info), version=(info or {}).get("version"))
     if up:
         try:
             s = call("app_status", timeout=10)
@@ -137,8 +138,27 @@ def wait_ready(timeout=120):
     raise BridgeError(last or "請在「%s」視窗登入後，再按一次「送到歌詞字幕編輯」" % APP)
 
 
+def _ver(v):
+    try:
+        return tuple(int(x) for x in str(v or "0").split(".")[:3])
+    except ValueError:
+        return (0,)
+
+
+def can_import_headless(info=None):
+    """歌詞字幕編輯 1.0.5 起有 import_song：不需要登入、不需要畫面。"""
+    info = info or _info()
+    return bool(info) and _ver(info.get("version")) >= (1, 0, 5)
+
+
+def import_song(mp3, name, artist="", ass="", lyrics=""):
+    """免登入匯入（1.0.5 起）：回傳 {id, name, owner_name, lines, subtitle, opened}。"""
+    return call("import_song", {"path": mp3, "name": name, "artist": artist, "ass": ass, "lyrics": lyrics,
+                                "source": "Suno歌詞產生器"}, timeout=300)
+
+
 def send_song(mp3, name, artist="", ass="", lyrics=""):
-    """建立一首歌曲專案並放好字幕；回傳 {mode: 'ass'|'transcribe', ...}。"""
+    """舊版歌詞字幕編輯（1.0.4 以前）：要有人登入、畫面開著。建立一首歌曲專案並放好字幕；回傳 {mode: 'ass'|'transcribe', ...}。"""
     call("new_song_from_file", {"path": mp3, "name": name, "artist": artist})
     if ass:
         r = call("set_ass", {"ass": ass})

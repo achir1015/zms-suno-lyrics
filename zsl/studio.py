@@ -498,11 +498,13 @@ class Studio(Base):
     def _editor_job(self, j, r, clips):
         j["step"] = "editor"
         j["msg"] = "打開「資料助秘歌詞字幕編輯」…"
-        bridge.connect()
-        j["msg"] = "等歌詞字幕編輯登入（第一次打開請在它的視窗登入）…"
-        bridge.wait_ready(timeout=180)
+        info = bridge.connect()
+        headless = bridge.can_import_headless(info)
+        if not headless:                       # 舊版（1.0.4 以前）：要等使用者在它的視窗登入
+            j["msg"] = "等歌詞字幕編輯登入（舊版需要登入；更新到 1.0.5 以後就不用）…"
+            bridge.wait_ready(timeout=180)
         plain = subtitle.lyrics_plain(r["lyrics"])
-        out = []
+        out, owner, opened = [], "", False
         for c in clips:
             if j["cancel"]:
                 return
@@ -512,17 +514,28 @@ class Studio(Base):
             if c.get("ass") and os.path.isfile(c["ass"]):
                 with open(c["ass"], encoding="utf-8-sig") as f:
                     ass = f.read()
-            res = bridge.send_song(c["mp3"], "%s %s" % (r["title"], label), r["lyricist"] or "", ass=ass, lyrics=plain)
-            c["editor"] = res.get("mode")
-            out.append("%s：%s" % (label, "已放入 Suno 逐字字幕" if res.get("mode") == "ass" else "語音辨識對時中"))
+            name = "%s %s" % (r["title"], label)
+            if headless:
+                res = bridge.import_song(c["mp3"], name, r["lyricist"] or "", ass=ass, lyrics="" if ass else plain)
+                c["editor"] = "ass" if res.get("subtitle") == "karaoke" else "lyrics"
+                c["editor_id"] = res.get("id")
+                owner = res.get("owner_name") or owner
+                opened = opened or bool(res.get("opened"))
+                out.append("%s：%s" % (label, "已放入 Suno 逐字字幕（%d 句）" % res.get("lines", 0) if ass else "已放入歌詞，請在歌詞字幕編輯用語音轉字幕對時"))
+            else:
+                res = bridge.send_song(c["mp3"], name, r["lyricist"] or "", ass=ass, lyrics=plain)
+                c["editor"] = res.get("mode")
+                out.append("%s：%s" % (label, "已放入 Suno 逐字字幕" if res.get("mode") == "ass" else "語音辨識對時中"))
         all_clips = _json(r["clips"], [])
         for c in all_clips:
             for x in clips:
                 if x["id"] == c["id"]:
                     c["editor"] = x.get("editor")
+                    c["editor_id"] = x.get("editor_id")
         self._update_song(r["id"], clips=all_clips)
         self.log("to_editor", r["id"], "；".join(out))
-        j["msg"] = "已送到歌詞字幕編輯：" + "；".join(out)
+        j["msg"] = "已送到歌詞字幕編輯：" + "；".join(out) +             ("。已在歌詞字幕編輯畫面打開，可以挑特效了" if opened else
+             "。歌曲在「%s」帳號的歌曲清單裡（還沒登入的話，登入後就看得到）" % owner if headless and owner else "")
 
     # ================================================================ Suno 歌曲庫（整合小柯SUNO工具：任一首歌下載 MP3＋字幕）
     def library(self, cursor=None, query=""):

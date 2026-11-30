@@ -163,8 +163,8 @@
     try {
       const es = await LY.get('editor_status');
       if (!es.installed) throw new Error('這台電腦還沒有安裝「資料助秘歌詞字幕編輯」，請到 github.com/achir1015/zms-lyrics/releases 下載安裝。');
-      if (!es.running) LY.toast('正在打開歌詞字幕編輯，第一次打開請在它的視窗登入…');
-      else if (!es.logged_in) LY.toast('請在「歌詞字幕編輯」視窗登入，登入後會自動繼續…');
+      if (es.running && !es.headless && !es.logged_in) LY.toast('您的歌詞字幕編輯是舊版，請在它的視窗登入，登入後會自動繼續（更新到 1.0.5 以後就不用登入）…');
+      else if (!es.running) LY.toast('正在打開歌詞字幕編輯…');
       const r = await LY.api('to_editor', { id: ST.song.id });
       showJob({ state: 'running', msg: '送到歌詞字幕編輯…' });
       watch(r.job, ST.song.id);
@@ -182,7 +182,7 @@
       const tags = [];
       if (c.mp3 && !c.mp3_missing) tags.push(h('span', { class: 'tag ok' }, 'MP3'));
       if (c.srt && !c.srt_missing) tags.push(h('span', { class: 'tag ok' }, '字幕 ' + (c.lines || '') + ' 句'));
-      if (c.editor) tags.push(h('span', { class: 'tag ok' }, c.editor === 'ass' ? '已上字幕' : '辨識對時中'));
+      if (c.editor) tags.push(h('span', { class: 'tag ok' }, c.editor === 'ass' ? '已上字幕' : c.editor === 'lyrics' ? '已放歌詞' : '辨識對時中'));
       const st = { queued: '排隊中', submitted: '排隊中', streaming: '作曲中（可試聽）', complete: '完成', error: '失敗' }[c.status] || c.status;
       box.append(h('div', { class: 'clip' }, h('img', { src: c.image || 'assets/icon.png', alt: '' }),
         h('div', { style: { flex: 1, minWidth: 0 } },
