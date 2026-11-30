@@ -16,3 +16,6 @@ android/build/
 android/*.jks
 android/local.properties
 dist-android/
+ios-app/web/
+ios-app/build/
+ios-app/*.xcodeproj/
