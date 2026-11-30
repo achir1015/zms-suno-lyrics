@@ -1,5 +1,11 @@
 # Suno 歌詞產生器 https://achir1015.github.io/zms-suno-lyrics/
-<img width="1776" height="814" alt="image" src="https://github.com/user-attachments/assets/a0e8aac9-56aa-45c7-a89b-3da74f89df49" />
+
+<img width="385" height="431" alt="image" src="https://github.com/user-attachments/assets/e5a6e54c-aa58-4ebc-8a5f-739b156ef509" />
+<img width="865" height="736" alt="image" src="https://github.com/user-attachments/assets/98679959-fe6c-4193-bcc3-10e941ffb6b3" />
+
+
+https://github.com/user-attachments/assets/cfecc45d-2747-4fb0-8d7a-b40db7822199
+
 
 把一段故事、YouTube 影片、網路文章，或影片和圖片，轉成可以直接貼進 [Suno](https://suno.com) 的**歌名**、**曲風提示詞（Style of Music）**和**分段歌詞**（含 `[Verse]`、`[Chorus]` 等結構標籤）。
 
