@@ -59,7 +59,8 @@ def find_exe():
         cands += [os.path.join(la, "Programs", "ZMSLyrics", "ZMSLyrics.exe"),
                   os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "ZMSLyrics", "ZMSLyrics.exe")]
     elif sys.platform == "darwin":
-        cands += ["/Applications/ZMSLyrics.app", os.path.expanduser("~/Applications/ZMSLyrics.app")]
+        for d in ("/Applications", os.path.expanduser("~/Applications")):
+            cands += [os.path.join(d, "資料助秘歌詞字幕編輯.app"), os.path.join(d, "ZMSLyrics.app")]
     return next((c for c in cands if os.path.exists(c)), "")
 
 
