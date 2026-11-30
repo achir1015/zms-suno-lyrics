@@ -1,0 +1,105 @@
+/* 資料助秘Suno歌詞產生器：和線上版同一套「竹簡歌譜」設計——漸層藍、宣紙白歌詞箋、朱砂印章「詞」 */
+:root { --tb1: #163d8f; --tb2: #3fa0ea; --acc: #3b8fe0; --acc2: #1f62c4; --seal: #d23a2a; --paper: #fdfcf8; --paper-ink: #1b241f;
+  --suno1: #ff6a3d; --suno2: #e5367a; }
+html, body { user-select: text; }
+.topbar { background: linear-gradient(120deg, #163d8f 0%, #1f62c4 55%, #3fa0ea 100%); }
+.tabs-top { display: flex; gap: 4px; margin-left: 14px; background: rgba(0,0,0,.18); border-radius: 9px; padding: 3px; }
+.tabs-top button { background: none; border: none; color: #e4eefc; padding: 6px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.tabs-top button.on { background: #fff; color: #163d8f; font-weight: 700; }
+#btn-suno.on { background: linear-gradient(90deg, var(--suno1), var(--suno2)); border-color: transparent; }
+
+.view { flex: 1; overflow: auto; display: none; }
+.view.on { display: block; }
+#view-studio.on { display: grid; grid-template-columns: minmax(380px, 5fr) minmax(460px, 6fr); gap: 18px; padding: 18px 22px 40px; align-content: start; }
+@media (max-width: 1000px) { #view-studio.on { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; text-align: left; cursor: auto; overflow: visible; font-size: 14px; }
+.card:hover { border-color: var(--line); }
+.card + .card { margin-top: 16px; }
+.card h2 { font-size: 19px; margin: 0 0 10px; font-family: "Noto Serif TC", "Microsoft JhengHei", serif; }
+.card h2 small { font-size: 13px; color: var(--fg2); font-weight: 400; font-family: inherit; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.seg button { flex: 1 1 auto; background: var(--bg3); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; cursor: pointer; }
+.seg button.on { background: linear-gradient(120deg, #163d8f, #3fa0ea); border-color: var(--acc); color: #fff; font-weight: 700; }
+.lbl { display: block; color: var(--fg2); font-size: 13px; margin: 8px 0 3px; }
+.lbl > .inp { margin-top: 3px; color: var(--fg); }
+textarea.inp { resize: vertical; font-size: 15px; line-height: 1.6; }
+.ta { min-height: 170px; }
+.panel[hidden] { display: none; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.thumbs img { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.status { min-height: 22px; font-size: 14px; color: var(--fg2); margin: 10px 0 6px; }
+.status.err { color: #ff8b80; }
+.wide { width: 100%; }
+.btn.primary { background: var(--seal); border-color: #b02f22; }
+.btn.suno { background: linear-gradient(90deg, var(--suno1), var(--suno2)); border-color: transparent; color: #fff; font-weight: 700; }
+.btn.suno:disabled, .btn.primary:disabled { opacity: .5; }
+details summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+.row-l { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+
+/* 歌詞箋 */
+.sheet { position: relative; background: var(--paper); color: var(--paper-ink); border-radius: 14px; padding: 26px 28px;
+  background-image: repeating-linear-gradient(90deg, transparent 0 46px, #eef2fa 46px 47px); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.seal { position: absolute; top: 18px; right: 18px; width: 64px; height: 64px; border-radius: 8px; background: var(--seal); color: #fff; display: grid; place-items: center;
+  font: 900 15px/1.15 "Noto Serif TC", "Microsoft JhengHei", serif; text-align: center; transform: rotate(-6deg); box-shadow: 0 2px 0 rgba(0,0,0,.15); }
+.sheet-title { width: calc(100% - 84px); font: 900 36px/1.15 "Noto Serif TC", "Microsoft JhengHei", serif; color: var(--paper-ink); background: transparent; border: 1px dashed transparent; border-radius: 8px; padding: 2px 6px; margin-left: -6px; }
+.sheet-title:hover, .sheet-title:focus { border-color: #b8c4da; outline: none; background: rgba(255,255,255,.7); }
+.meta { color: #5a6478; font-size: 14px; margin: 4px 84px 12px 0; }
+.block { margin-top: 14px; }
+.block h3 { font-size: 15px; margin: 0 0 6px; display: flex; gap: 8px; align-items: center; font-family: "Noto Serif TC", "Microsoft JhengHei", serif; }
+.block h3 small { font-weight: 400; color: #5a6478; font-size: 12px; font-family: "Microsoft JhengHei", sans-serif; }
+.block h3 .copy { margin-left: auto; }
+.copy { background: #e6eefb; color: #163d8f; border: 1px solid #c9d6ef; border-radius: 8px; padding: 4px 12px; cursor: pointer; font-size: 13px; }
+.copy:hover { background: #d6e4fa; }
+textarea.paper { width: 100%; border: 1px solid #dfe5f0; border-radius: 10px; padding: 10px 12px; background: rgba(255,255,255,.8); color: var(--paper-ink); resize: vertical; }
+textarea.paper:focus { outline: none; border-color: var(--acc); }
+textarea.paper.style { font: 14px/1.6 "Microsoft JhengHei", sans-serif; min-height: 90px; }
+textarea.paper.lyrics { font: 16px/1.85 "Noto Serif TC", "Microsoft JhengHei", serif; min-height: 420px; }
+.checks { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.checks li { padding: 2px 0; }
+.ok::before { content: "✓ "; color: #1f62c4; font-weight: 700; }
+.bad::before { content: "✗ "; color: var(--seal); font-weight: 700; }
+.sample-note { font-size: 12.5px; color: #5a6478; margin: 12px 0 0; }
+.fresh { animation: rise .45s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+/* Suno */
+.suno-card { margin-top: 16px; }
+.suno-acct { background: var(--bg3); border-radius: 9px; padding: 8px 12px; font-size: 13.5px; color: var(--fg2); }
+.suno-acct b { color: var(--fg); }
+.job { margin-top: 10px; padding: 10px 12px; border-radius: 9px; background: #1d2a3b; border-left: 4px solid var(--suno1); font-size: 14px; }
+.job.err { border-left-color: var(--bad); color: #ffb3ab; }
+.job.done { border-left-color: var(--ok); }
+.job .spinner { width: 16px; height: 16px; border-width: 3px; display: inline-block; vertical-align: -3px; margin-right: 6px; }
+.clips { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 10px; }
+.clip { background: var(--bg3); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; gap: 10px; padding: 10px; }
+.clip img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; background: #0c1117; flex: none; }
+.clip .t { font-weight: 700; }
+.clip .m { font-size: 12px; color: var(--fg2); margin: 2px 0 6px; }
+.clip .acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.clip .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; background: #2c4a6e; margin-right: 3px; }
+.clip .tag.ok { background: #2a6b45; }
+.clip .tag.ok::before { content: ""; }
+
+/* 作品清單、歌曲庫 */
+#view-works, #view-library { padding: 18px 24px 40px; }
+.list-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.list-head h2 { margin: 0; }
+.works { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.work { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; display: flex; gap: 10px; }
+.work:hover { border-color: var(--acc); }
+.work img { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; flex: none; background: #0c1117; }
+.work .name { font-weight: 700; font-size: 15.5px; }
+.work .meta2 { color: var(--fg2); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px; margin: 3px 0; }
+.work .lyr { color: var(--fg2); font-size: 12.5px; white-space: pre-line; max-height: 38px; overflow: hidden; }
+.work .acts { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.st { font-size: 11px; padding: 0 7px; border-radius: 8px; background: #3a4757; }
+.st.saved { background: #2a6b45; } .st.ready { background: #1f62c4; } .st.creating { background: #b5602a; } .st.error { background: #a83a34; }
+.empty { color: var(--fg2); text-align: center; padding: 50px 0; }
+
+/* 曲風選擇 */
+.style-pick { margin-top: 12px; background: var(--bg3); border-radius: 10px; padding: 4px 12px 10px; }
+.style-pick select.inp { width: 100%; font-size: 15px; }
+.style-zh { margin: 8px 0 4px; font-size: 14px; line-height: 1.6; }
+.style-en { margin: 0; font-size: 12px; color: var(--fg2); line-height: 1.5; font-style: italic; }
+.row-l[hidden], .job[hidden] { display: none; }

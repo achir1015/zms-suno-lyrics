@@ -9,7 +9,51 @@
 
 打開網址就能用，不用安裝。要產生歌詞，需要填入你自己的 Anthropic API 金鑰（見下方說明）。
 
-## 使用步驟
+## 電腦版（Windows 11）— 從歌詞一路做到卡拉OK字幕 🆕
+
+👉 下載：[Releases](https://github.com/achir1015/zms-suno-lyrics/releases/latest) 的 `ZMSSunoLyrics-Setup-版本.exe`（雙擊安裝，會建立桌面與開始選單捷徑）
+
+電腦版把線上版的作詞，和 [小柯機器人SUNO工具](https://github.com/achir1015/xiaoke-suno)（下載 MP3＋SRT）、[資料助秘歌詞字幕編輯](https://github.com/achir1015/zms-lyrics)（卡拉OK字幕）串成一條龍：
+
+1. **作詞**：貼故事／YouTube 字幕／文章，或上傳影片圖片 → Claude 產生歌名、曲風、歌詞（可直接修改）。
+2. **曲風選擇**：九種曲風提示詞（英文送 Suno，附中文說明），也可以自訂。
+3. **在 Suno 產生歌曲**：透過 [Suno 官方 MCP](https://suno.com/mcp)（`https://api.suno.com/mcp`），把 **風格 Style、歌詞 Lyrics、歌名 Title** 直接放進 Suno 的創作，一次產生兩首（**之一、之二**）。按確定前會顯示剩下的點數。
+4. **下載**：每首存成 `歌名 之一.mp3`、`歌名 之二.mp3`、`歌名.txt`（歌名＋曲風＋歌詞），以及 Suno 逐字對時做成的 `.srt`、`.lrc`、卡拉OK `.ass` 字幕。MP3 若要用 Suno 下載次數，會先問您。
+5. **上字幕**：按「送到歌詞字幕編輯」→ 自動打開歌詞字幕編輯，建立「歌名 之一」「歌名 之二」兩首歌並放好每個字都有時間的卡拉OK字幕，接著挑特效、輸出 KTV 影片。
+
+其他功能：
+
+| 功能 | 說明 |
+|---|---|
+| 連接 Suno | 右上角「🎵 連接 Suno」→ 瀏覽器打開 Suno 官方授權頁 → 登入並按「允許」。不需要 API 金鑰，程式看不到您的 Suno 密碼；權杖會自動更新。 |
+| 我的作品 | 每首寫過的歌都存在資料庫，可再修改、下載、上字幕、分享給同事。 |
+| Suno 歌曲庫 | 列出 Suno 帳號裡的所有歌，任何一首都能建立成作品並下載 MP3＋字幕。 |
+| 使用者與權限 | 作詞、Suno 產生與下載（花點數）、上字幕、共用作品、系統管理，各分 無／查詢／維護。 |
+| 資料庫 | 內建 MariaDB（連接埠 3618），打開程式自動啟動、關閉自動停止；可備份還原。 |
+| 版本更新 | 「👤 → ⬆ 檢查更新」會從 GitHub Releases 下載新版並自動安裝、重新開啟。 |
+| 語音動態教學 | 「🔊 語音教學」：小柯一邊講解一邊用聚光框指出按鈕；語音是預先錄好的微軟臺灣神經語音（曉臻，自然人聲），不使用電腦內建的機器人聲。 |
+
+第一次使用：系統管理員到「👤 → 🏢 公司設定」填入 Anthropic API 金鑰（作詞用，全公司共用），每位使用者再各自「連接 Suno」。
+資料位置：作品資料庫在 `%LOCALAPPDATA%\ZMSSunoLyrics`，下載的歌在「文件\Suno歌詞產生器\歌名\」（可在公司設定改）。
+
+### 開發（電腦版）
+
+```
+py -3.12 -m venv .venv
+.venv\Scripts\pip install pywebview pymysql anthropic certifi edge-tts pyinstaller pillow
+.venv\Scripts\python main.py              # 視窗版
+.venv\Scripts\python main.py --web 8760   # 網頁測試：http://127.0.0.1:8760/?k=dev
+.venv\Scripts\python tools\build_windows.py   # 建置安裝檔（需要 packaging/mariadb 與 Inno Setup 6）
+```
+
+| 資料夾 | 用途 |
+|---|---|
+| `zsl/` | 後端：`suno.py`（Suno MCP 用戶端與 OAuth）、`lyricist.py`（Claude 作詞）、`subtitle.py`（逐字對時→SRT/LRC/ASS）、`bridge.py`（串接歌詞字幕編輯）、`studio.py`（作品與背景工作）、`server.py`（本機 API） |
+| `app/` | 電腦版畫面（`js/studio.js` 作詞、`js/sunoui.js` Suno 與作品、`js/lessons.js` 語音教學內容） |
+| `tools/` | `make_icon.py` 圖示、`make_voice.py` 教學語音、`build_windows.py` 建置 |
+| 根目錄 `index.html` 等 | 線上版（GitHub Pages） |
+
+## 線上版使用步驟
 
 1. **選擇素材**（四選一）
    | 素材 | 怎麼放 |
@@ -60,6 +104,7 @@
 
 | 版本 | 內容 |
 |---|---|
+| 1.2.0 | 新增 Windows 電腦版：Suno 官方 MCP 直接產生歌曲（之一、之二）、下載 MP3＋歌詞＋字幕、送到歌詞字幕編輯上字幕、使用者權限、語音動態教學、程式內更新；線上版與電腦版都加入九種曲風選擇（附中文說明） |
 | 1.1.0 | 新增網址小圖示、主畫面圖示；可安裝到 iPhone／iPad；版本更新提示與離線開啟 |
 | 1.0.0 | 第一版：四種素材、預設創作規則、API 金鑰模式 |
 
@@ -126,3 +171,6 @@
 ## 自己架設
 
 這是純前端網頁，不需要伺服器。把整個資料夾放到任何 HTTPS 靜態網站空間（例如 GitHub Pages）就能使用。
+
+---
+系統開發：吳玉柱 先生 與 Claude AI Opus 5.5

@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+build/
+dist/
+dist-installer/
+*.log
+packaging/mariadb/
+packaging/mariadb-mac/
+build-mac/
+dist-mac/
+app/assets/voice/manifest.json
+.claude/

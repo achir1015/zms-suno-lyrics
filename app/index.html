@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>資料助秘Suno歌詞產生器</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="splash" class="screen show">
+  <img src="assets/icon.png" alt="" class="splash-logo">
+  <h1>資料助秘Suno歌詞產生器</h1>
+  <p id="splash-msg">啟動中，正在準備資料庫…</p>
+  <div class="spinner"></div>
+</div>
+
+<div id="login" class="screen">
+  <div class="login-card">
+    <img src="assets/icon.png" alt="" class="login-logo">
+    <h1>資料助秘Suno歌詞產生器</h1>
+    <p class="sub" id="login-sub">請登入</p>
+    <div id="login-form"></div>
+    <p class="credit" id="credit"></p>
+  </div>
+</div>
+
+<div id="home" class="screen">
+  <header class="topbar">
+    <img src="assets/icon.png" class="tb-logo" alt="">
+    <div class="tb-title">資料助秘Suno歌詞產生器</div>
+    <nav class="tabs-top" id="top-tabs">
+      <button data-view="studio" class="on">✍ 作詞與產生歌曲</button>
+      <button data-view="works">📚 我的作品</button>
+      <button data-view="library">🎧 Suno 歌曲庫</button>
+    </nav>
+    <div class="spacer"></div>
+    <button class="tbtn" id="btn-suno" title="連接您的 Suno 帳號（官方 Suno MCP）">🎵 連接 Suno</button>
+    <button class="tbtn" id="btn-guide" title="語音動態教學">🔊 語音教學</button>
+    <button class="tbtn" id="btn-user">👤 <span class="uname"></span> ▾</button>
+  </header>
+
+  <!-- ================= 作詞與產生歌曲 ================= -->
+  <main class="view on" id="view-studio">
+    <section class="col-left">
+      <div class="card" id="card-material">
+        <h2>一、選擇素材</h2>
+        <div class="seg" role="tablist" id="mat-tabs">
+          <button data-kind="story" class="on">文章故事</button>
+          <button data-kind="youtube">YouTube</button>
+          <button data-kind="url">文章網址</button>
+          <button data-kind="media">影片／圖片</button>
+        </div>
+        <div class="panel" data-panel="story">
+          <label class="lbl" for="storyText">貼上故事內容</label>
+          <textarea id="storyText" class="inp ta" placeholder="例如：一位在夜市賣麵的阿嬤，四十年來每天清晨四點起床……"></textarea>
+        </div>
+        <div class="panel" data-panel="youtube" hidden>
+          <label class="lbl" for="ytUrl">YouTube 網址</label>
+          <input type="url" id="ytUrl" class="inp" placeholder="https://www.youtube.com/watch?v=…">
+          <label class="lbl" for="ytText">影片字幕或內容摘要（必填）</label>
+          <textarea id="ytText" class="inp ta" placeholder="在 YouTube 影片下方按「…更多」→「顯示轉錄稿」，全選複製後貼在這裡。"></textarea>
+        </div>
+        <div class="panel" data-panel="url" hidden>
+          <label class="lbl" for="pageUrl">文章網址</label>
+          <input type="url" id="pageUrl" class="inp" placeholder="https://…">
+          <label class="lbl" for="pageText">文章內容（必填）</label>
+          <textarea id="pageText" class="inp ta" placeholder="打開文章，全選（Ctrl+A）複製後貼在這裡。"></textarea>
+        </div>
+        <div class="panel" data-panel="media" hidden>
+          <label class="lbl">上傳影片（1 支）或圖片（最多 8 張）</label>
+          <input type="file" id="mediaFiles" accept="image/*,video/*" multiple class="inp">
+          <p class="hint">影片會平均擷取 6 張畫面送去分析（不會上傳整支影片）。聲音與對白無法分析，可在下方補充說明。</p>
+          <div class="thumbs" id="thumbs"></div>
+          <label class="lbl" for="mediaNote">補充說明（選填）</label>
+          <textarea id="mediaNote" class="inp" style="min-height:80px" placeholder="例如：這是我們家過年祭祖的照片，阿公第一次教孫子拜拜。"></textarea>
+        </div>
+        <div class="style-pick" id="style-pick">
+          <label class="lbl" for="stylePreset">曲風選擇（九種，英文會送進 Suno 的風格欄位）</label>
+          <select class="inp" id="stylePreset"></select>
+          <p class="style-zh" id="styleZh"></p>
+          <p class="style-en" id="styleEn"></p>
+        </div>
+        <div class="status" id="status" aria-live="polite"></div>
+        <button class="btn primary big wide" id="genBtn">✍ 產生歌詞、曲風、歌名</button>
+      </div>
+
+      <div class="card" id="card-rules">
+        <h2>二、創作規則</h2>
+        <details id="rulesBox">
+          <summary>展開修改規則（修改後記在您的帳號）</summary>
+          <div class="grid2">
+            <label class="lbl">作詞<input class="inp" id="r_lyricist"></label>
+            <label class="lbl">歌曲長度<input class="inp" id="r_duration"></label>
+            <label class="lbl">每句最少字數<input class="inp" type="number" id="r_min" min="3" max="15"></label>
+            <label class="lbl">每句最多字數<input class="inp" type="number" id="r_max" min="3" max="15"></label>
+            <label class="lbl">每段句數<input class="inp" type="number" id="r_per" min="2" max="8"></label>
+          </div>
+          <label class="lbl">詩詞格式<input class="inp" id="r_form"></label>
+          <label class="lbl">語氣風格<input class="inp" id="r_mood"></label>
+          <label class="lbl">情感轉折（依序）<input class="inp" id="r_arc"></label>
+          <label class="lbl">精神基調<textarea class="inp" id="r_base" style="min-height:64px"></textarea></label>
+          <label class="lbl">融入的生活主題<input class="inp" id="r_life"></label>
+          <label class="lbl">主要樂器<input class="inp" id="r_inst"></label>
+          <label class="lbl">人聲配置<input class="inp" id="r_voice"></label>
+          <label class="lbl">歌曲結構<input class="inp" id="r_struct"></label>
+          <label class="lbl">曲風提示詞基底（Style of Music）<textarea class="inp" id="r_style" style="min-height:110px"></textarea></label>
+          <label class="lbl">禁用字詞（以頓號或逗號分隔）<input class="inp" id="r_ban"></label>
+          <label class="lbl">其他要求<textarea class="inp" id="r_extra" style="min-height:64px"></textarea></label>
+          <div class="row" style="margin-top:8px"><button class="btn" id="saveRules">儲存規則</button><button class="btn" id="resetRules">恢復預設</button></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="col-right">
+      <article class="sheet" id="sheet">
+        <div class="seal" id="sealText">詞<br>吳玉柱</div>
+        <input class="sheet-title" id="outTitle" value="燈下麵香" maxlength="256" title="歌名（可以直接修改）">
+        <p class="meta" id="outMeta">詞：吳玉柱</p>
+        <div class="block">
+          <h3>曲風提示詞 Style of Music <small id="styleCount"></small><button class="copy" data-copy="outStyle">複製</button></h3>
+          <textarea class="paper style" id="outStyle" spellcheck="false">4-minute epic Chinese Guofeng, Xianxia cinematic, progressive structure, emotional bamboo flute, dynamic guzheng, snare drum groove, children choir intro, boy and girl child vocals, male and female vocal duet, uplifting and powerful chorus</textarea>
+        </div>
+        <div class="block">
+          <h3>歌詞 Lyrics <small id="outCount"></small><button class="copy" data-copy="outLyrics">複製</button></h3>
+          <textarea class="paper lyrics" id="outLyrics" spellcheck="false">[Intro: Children Choir, bamboo flute]
+清晨巷口炊煙起
+小手牽著阿嬤衣
+
+[Verse 1: Boy Vocal, guzheng]
+天還未亮燈先亮
+一鍋清湯慢慢香
+迷路孩子站門旁
+不知明天在何方
+
+[Chorus: Duet + Choir, snare drum]
+一碗麵裡有太陽
+笑聲落在湯匙上
+給出去的暖心腸
+回到心裡變成光</textarea>
+        </div>
+        <div class="block" id="checkBlock" hidden>
+          <h3>規則檢查</h3>
+          <ul class="checks" id="checks"></ul>
+        </div>
+        <div class="row-l">
+          <button class="copy" id="copyAll">複製全部</button>
+          <button class="copy" id="saveBtn" hidden>💾 儲存修改</button>
+          <button class="copy" id="againBtn" hidden>同素材再寫一首</button>
+        </div>
+        <p class="sample-note" id="sampleNote">這是示範箋，按下「產生」後會換成您的歌。歌名、曲風、歌詞都可以直接修改。</p>
+      </article>
+
+      <div class="card suno-card" id="card-suno">
+        <h2>三、在 Suno 產生歌曲 <small>（風格、歌詞、歌名直接送進 Suno 的創作）</small></h2>
+        <div class="suno-acct" id="suno-acct">尚未連接 Suno</div>
+        <div class="row-l">
+          <label class="inline">模型 <select id="suno-model"><option value="">帳號預設</option></select></label>
+          <label class="inline"><input type="checkbox" id="auto-dl" checked> 做好自動下載 MP3＋歌詞＋字幕</label>
+        </div>
+        <button class="btn suno big wide" id="sunoBtn">🎵 送到 Suno 產生歌曲（一次 2 首：之一、之二）</button>
+        <div class="job" id="job" hidden></div>
+        <div class="clips" id="clips"></div>
+        <div class="row-l" id="after-acts" hidden>
+          <button class="btn" id="dlBtn">⬇ 下載 MP3＋歌詞 txt＋字幕</button>
+          <button class="btn" id="folderBtn">📂 打開資料夾</button>
+          <button class="btn primary" id="editorBtn" title="在「資料助秘歌詞字幕編輯」建立之一、之二兩首歌並放入卡拉OK字幕">🎤 送到歌詞字幕編輯上字幕</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= 我的作品 ================= -->
+  <main class="view" id="view-works">
+    <div class="list-head"><h2>我的作品</h2><div class="spacer"></div><input class="inp" id="works-q" placeholder="搜尋歌名" style="width:220px"></div>
+    <div class="works" id="works"></div>
+  </main>
+
+  <!-- ================= Suno 歌曲庫 ================= -->
+  <main class="view" id="view-library">
+    <div class="list-head"><h2>Suno 歌曲庫</h2><p class="hint">您 Suno 帳號裡的歌。可以下載 MP3＋SRT 字幕，或建立成作品再送到歌詞字幕編輯。</p><div class="spacer"></div>
+      <input class="inp" id="lib-q" placeholder="搜尋歌名或曲風" style="width:220px"><button class="btn" id="lib-go">搜尋</button></div>
+    <div class="works" id="library"></div>
+    <div style="text-align:center;padding:14px"><button class="btn" id="lib-more" hidden>載入更多</button></div>
+  </main>
+</div>
+
+<audio id="player" preload="none"></audio>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script src="js/studio.js"></script>
+<script src="js/sunoui.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/tutorial.js"></script>
+<script>LY.boot();</script>
+</body>
+</html>
