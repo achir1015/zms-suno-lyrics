@@ -263,13 +263,21 @@ class Studio(Base):
             args["model"] = model
         res = sn.call("audio-create", args, timeout=180)
         ids = res.get("clip_ids") or [c.get("id") for c in res.get("clips") or [] if c.get("id")] or \
-            ([res["id"]] if res.get("id") else [])
+            ([res["id"]] if res.get("id") else []) or \
+            list(dict.fromkeys(re.findall(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+                                          json.dumps(res))))[:2]          # 萬一格式又變：從回應文字裡找歌曲代號
         if not ids:
             raise SunoError("Suno 沒有回傳歌曲代號：%s" % json.dumps(res, ensure_ascii=False)[:300])
+        self.log("suno_create", r["id"], "%s（%d 首）" % (r["title"], len(ids)))
+        self._wait_job(j, r, ids, model, auto_download)
+
+    def _wait_job(self, j, r, ids, model, auto_download):
+        """等 Suno 做完（之一、之二），再自動下載。新產生與「接回已產生的歌」共用。"""
+        sn = Suno(self.db, self.uid)
         clips = [dict(id=i, n=k + 1, status="queued") for k, i in enumerate(ids)]
         self._update_song(r["id"], status="creating", clips=clips, suno_model=model or "", note="")
-        self.log("suno_create", r["id"], "%s（%d 首）" % (r["title"], len(ids)))
         j["msg"] = "Suno 正在作曲（%d 首），通常 1～3 分鐘…" % len(ids)
+        j["step"] = "wait"
         t0 = time.time()
         while not j["cancel"]:
             w = sn.call("audio-wait", {"ids": ids, "until": "complete"}, timeout=120)
@@ -309,6 +317,47 @@ class Studio(Base):
         j["msg"] = "Suno 已完成 %d 首歌" % len(ok)
         if auto_download:
             self._download_job(j, self._song_row(r["id"]), confirm=False)
+
+    # ---------------------------------------------------------------- 1b. 接回 Suno 上已經產生的歌（不再花點數）
+    def find_existing(self, sid):
+        """Suno 歌曲庫裡和這個作品同歌名、還沒接到任何作品的歌（例如上次產生後程式沒收到回應）。"""
+        self.need("SUNO", 1)
+        r = self._song_row(sid)
+        if _json(r["clips"], []):
+            return []
+        res = Suno(self.db, self.uid).call("library-search", {"query": r["title"][:100]})
+        items = [c for c in res.get("items") or res.get("clips") or [] if (c.get("title") or "").strip() == r["title"].strip()]
+        linked = set()
+        for x in self.db.rows("SELECT clips FROM sl_song WHERE clips IS NOT NULL AND clips<>'[]'"):
+            linked.update(c.get("id") for c in _json(x["clips"], []))
+        since = r["created_at"] - datetime.timedelta(hours=14) if r["created_at"] else None     # 資料庫是本地時間、Suno 是 UTC
+        out = []
+        for c in items:
+            if c.get("id") in linked:
+                continue
+            try:
+                made = datetime.datetime.strptime((c.get("created_at") or "")[:19], "%Y-%m-%dT%H:%M:%S")
+            except ValueError:
+                made = None
+            if since and made and made < since:
+                continue
+            meta = c.get("metadata") or {}
+            out.append(dict(id=c["id"], title=c.get("title"), created_at=c.get("created_at"), status=c.get("status"),
+                            duration=meta.get("duration"), image=c.get("cover_image_url")))
+        out.sort(key=lambda c: c.get("created_at") or "")
+        return out[:8]
+
+    def attach_clips(self, sid, ids, auto_download=True):
+        self.need("SUNO", 2)
+        r = self._song_row(sid, write=True)
+        ids = [i for i in ids or [] if re.match(r"^[0-9a-f-]{36}$", i or "")][:8]
+        if not ids:
+            raise BizError("沒有要接回的歌")
+        if _json(r["clips"], []):
+            raise BizError("這個作品已經有 Suno 歌曲了")
+        self.log("suno_attach", r["id"], "%s（%d 首）" % (r["title"], len(ids)))
+        return dict(job=self._start("create", r["id"], lambda me, j: me._wait_job(j, r, ids, r["suno_model"] or "", auto_download)),
+                    song=r["id"])
 
     # ---------------------------------------------------------------- 2. 下載 MP3＋歌詞 txt＋字幕（SRT／LRC／ASS）
     def download_song(self, sid, confirm=False):

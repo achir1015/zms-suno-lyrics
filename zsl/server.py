@@ -190,6 +190,14 @@ def api_suno_create(h, q, body):
     return _sess(h, q).create_song(int(body["id"]), body.get("model") or "", body.get("auto_download", True))
 
 
+def api_suno_existing(h, q, body):
+    return _sess(h, q).find_existing(int(body["id"]))
+
+
+def api_suno_attach(h, q, body):
+    return _sess(h, q).attach_clips(int(body["id"]), body.get("ids") or [], body.get("auto_download", True))
+
+
 def api_suno_download(h, q, body):
     return dict(job=_sess(h, q).download_song(int(body["id"]), bool(body.get("confirm"))))
 

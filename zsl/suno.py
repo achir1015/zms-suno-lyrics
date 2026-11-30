@@ -198,10 +198,7 @@ class Suno:
         if data is None:
             texts = [c.get("text", "") for c in r.get("content") or [] if c.get("type") == "text"]
             raw = "\n".join(texts).strip()
-            try:
-                data = json.loads(raw) if raw else {}
-            except ValueError:
-                data = {"text": raw}
+            data = leading_json(raw)
         if r.get("isError"):
             msg = data.get("error") if isinstance(data, dict) else None
             if isinstance(msg, dict):
@@ -211,6 +208,23 @@ class Suno:
                 msg = data.get("text") if isinstance(data, dict) else str(data)
             raise SunoError(_friendly(reason, msg), reason or "tool", data)
         return data
+
+
+def leading_json(raw):
+    """Suno 的工具回應常是「JSON＋換行＋一段給 AI 看的說明」（例如 This made 2 songs…）：只取開頭的 JSON。"""
+    if not raw:
+        return {}
+    a = min([i for i in (raw.find("{"), raw.find("[")) if i >= 0] or [-1])
+    if a >= 0:
+        try:
+            data, end = json.JSONDecoder().raw_decode(raw[a:])
+            note = raw[a + end:].strip()
+            if isinstance(data, dict) and note:
+                data.setdefault("_note", note[:2000])
+            return data
+        except ValueError:
+            pass
+    return {"text": raw}
 
 
 def _parse(text):

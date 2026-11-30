@@ -67,6 +67,7 @@
   // ================================================================ 工作進度
   let polling = null;
   function showJob(j) {
+    byId('sunoBtn').disabled = j.state === 'running' || !LY.can('SUNO', 2);     // 產生中不能再按（避免重複扣點數）
     const box = byId('job');
     box.hidden = false;
     box.className = 'job' + (j.state === 'error' ? ' err' : j.state === 'done' ? ' done' : '');
@@ -99,11 +100,35 @@
 
   // ================================================================ 送 Suno 產生
   byId('sunoBtn').addEventListener('click', async () => {
+    const btn = byId('sunoBtn');
+    if (btn.disabled || U.busy) return;
+    U.busy = true; btn.disabled = true;
     try {
       if (!LY.can('SUNO', 2)) throw new Error('您沒有「Suno 產生與下載」的權限');
       const st = await refresh(true);
       if (!st.connected) return login();
       const song = await ST.ensureSaved();
+      if (!(song.clips || []).length) {
+        // 先看 Suno 上是不是已經有這首歌（例如上次產生了，程式卻沒收到回應）：接回來就好，不再花點數
+        const ex = await LY.api('suno_existing', { id: song.id }).catch(() => []);
+        if (ex.length) {
+          const boxes = ex.map((c) => h('input', { type: 'checkbox', checked: true }));
+          const pick = await LY.dialog({ title: 'Suno 上已經有這首歌', width: '560px', body: h('div', {},
+            h('p', {}, `Suno 歌曲庫裡已經有 ${ex.length} 首「${song.title}」還沒接到作品（之前產生了，程式卻沒收到回應）：`),
+            h('div', {}, ex.map((c, i) => h('label', { class: 'inline', style: { display: 'flex', margin: '4px 0' } }, boxes[i],
+              (c.created_at || '').replace('T', ' ').slice(0, 19) + '（UTC）　' + (c.duration ? LY.fmtTime(c.duration) : c.status)))),
+            h('p', {}, '勾選的歌會依時間排成「之一、之二…」直接接回來，不會再用 Suno 點數。')),
+          buttons: [{ label: '取消', value: null }, { label: '不要，重新產生 2 首（花點數）', value: 'new' }, { label: '✅ 接回勾選的歌', primary: true, value: 'attach' }] });
+          if (!pick) return;
+          if (pick === 'attach') {
+            const ids = ex.filter((c, i) => boxes[i].checked).map((c) => c.id);
+            if (!ids.length) throw new Error('請至少勾選一首');
+            const r = await LY.api('suno_attach', { id: song.id, ids, auto_download: byId('auto-dl').checked });
+            showJob({ state: 'running', msg: '接回 Suno 的歌…' });
+            return watch(r.job, r.song);
+          }
+        }
+      }
       if ((song.clips || []).length && !(await LY.confirm('這首歌已經在 Suno 產生過（' + song.clips.length + ' 首）。要再產生新的 2 首嗎？會另存成一個新作品（舊的歌與檔案不受影響），並再用一次 Suno 點數。', '再產生 2 首'))) return;
       const u = st.usage || {};
       const model = byId('suno-model').value;
@@ -121,7 +146,7 @@
       if (r.song !== song.id) ST.show(await LY.get('song', { id: r.song }), true);      // 再產生一次＝新作品
       showJob({ state: 'running', msg: '送出中…' });
       watch(r.job, r.song);
-    } catch (e) { LY.err(e); }
+    } catch (e) { LY.err(e); } finally { U.busy = false; if (!polling) btn.disabled = !LY.can('SUNO', 2); }
   });
 
   async function askCredit(songId, need) {
