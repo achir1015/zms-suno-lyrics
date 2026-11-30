@@ -9,7 +9,8 @@ const CACHE = `suno-lyrics-${APP_VERSION}`;
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './favicon.ico',
   './icons/favicon-32.png', './icons/apple-touch-icon.png',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
+  './js/subtitle.js', './js/sunomobile.js'
 ];
 
 /* 安裝：把新版檔案收進新倉庫（略過瀏覽器的 HTTP 快取，確保拿到最新檔） */

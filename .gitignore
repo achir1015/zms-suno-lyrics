@@ -12,3 +12,7 @@ build-mac/
 dist-mac/
 app/assets/voice/manifest.json
 .claude/
+android/build/
+android/*.jks
+android/local.properties
+dist-android/

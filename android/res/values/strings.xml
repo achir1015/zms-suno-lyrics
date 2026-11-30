@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Suno歌詞產生器</string>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#1E4FA8</item>
+        <item name="android:colorPrimaryDark">#163D8F</item>
+        <item name="android:colorAccent">#D23A2A</item>
+        <item name="android:statusBarColor">#163D8F</item>
+        <item name="android:navigationBarColor">#F3F5FA</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>
