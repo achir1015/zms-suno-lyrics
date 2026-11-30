@@ -15,7 +15,20 @@ https://github.com/user-attachments/assets/cfecc45d-2747-4fb0-8d7a-b40db7822199
 
 打開網址就能用，不用安裝。要產生歌詞，需要填入你自己的 Anthropic API 金鑰（見下方說明）。
 
-## 電腦版（Windows 11）— 從歌詞一路做到卡拉OK字幕 🆕
+## 各平台下載
+
+| 平台 | 安裝 |
+|---|---|
+| Windows 11 | [Releases](https://github.com/achir1015/zms-suno-lyrics/releases/latest) 的 `ZMSSunoLyrics-Setup-版本.exe` |
+| macOS（Intel／Apple 晶片） | `ZMSSunoLyrics-版本-mac.dmg`，打開後把 App 拖到「應用程式」 |
+| iPhone／iPad | 用 Safari 開 **https://achir1015.github.io/zms-suno-lyrics/ios/** 按「安裝」（限開發者登記過的裝置） |
+| Android | `ZMSSunoLyrics-版本-android.apk`，下載後點開安裝 |
+| 線上版 | **https://achir1015.github.io/zms-suno-lyrics/**（作詞、九種曲風；Suno 不允許一般網頁直接連線，所以要自己複製貼到 Suno） |
+
+**手機版（iPhone／iPad／Android）**：畫面和線上版一樣（作詞、九種曲風），多了「三、在 Suno 產生歌曲」：按「連接 Suno 帳號」用手機瀏覽器登入 Suno（官方授權頁，支援 Google 登入），之後一樣一次產生之一、之二，自動下載 MP3、歌詞 txt 與 SRT／LRC／卡拉OK ASS 字幕。
+檔案位置：Android 在「下載/Suno歌詞產生器/歌名/」；iPhone／iPad 在「檔案」App →「我的 iPhone／iPad」→「Suno歌詞產生器」。按「分享」可以傳給「資料助秘歌詞字幕編輯」App 上字幕。作品紀錄存在手機裡（不需要資料庫）。
+
+## 電腦版（Windows 11／macOS）— 從歌詞一路做到卡拉OK字幕
 
 👉 下載：[Releases](https://github.com/achir1015/zms-suno-lyrics/releases/latest) 的 `ZMSSunoLyrics-Setup-版本.exe`（雙擊安裝，會建立桌面與開始選單捷徑）
 
@@ -56,7 +69,11 @@ py -3.12 -m venv .venv
 |---|---|
 | `zsl/` | 後端：`suno.py`（Suno MCP 用戶端與 OAuth）、`lyricist.py`（Claude 作詞）、`subtitle.py`（逐字對時→SRT/LRC/ASS）、`bridge.py`（串接歌詞字幕編輯）、`studio.py`（作品與背景工作）、`server.py`（本機 API） |
 | `app/` | 電腦版畫面（`js/studio.js` 作詞、`js/sunoui.js` Suno 與作品、`js/lessons.js` 語音教學內容） |
-| `tools/` | `make_icon.py` 圖示、`make_voice.py` 教學語音、`build_windows.py` 建置 |
+| `tools/` | `make_icon.py` 圖示、`make_voice.py` 教學語音、`build_windows.py`／`build_macos.sh` 建置 |
+| `js/` | 手機版共用：`sunomobile.js`（在 Suno 產生歌曲，呼叫 App 原生的 window.ZSLNative）、`subtitle.js`（逐字對時→字幕，和 zsl/subtitle.py 同規則） |
+| `android/` | Android 外殼（WebView＋`Suno.java` Suno MCP／OAuth＋`Bridge.java` 存檔分享；`python android/build.py`，金鑰 zmssunolyrics.jks 不進 git） |
+| `ios-app/` | iPhone／iPad 外殼（WKWebView＋`Suno.swift`＋`LocalServer.swift`；在 Mac 執行 `bash ios-app/build-ipa.sh`） |
+| `ios/` | iPhone／iPad 線上安裝頁（GitHub Pages） |
 | 根目錄 `index.html` 等 | 線上版（GitHub Pages） |
 
 ## 線上版使用步驟
@@ -80,7 +97,7 @@ py -3.12 -m venv .venv
 
 影片不會整支上傳。工具會在你的瀏覽器裡，從影片中平均擷取 6 張畫面送去分析。聲音和對白讀不到，如果有重要的對白，請寫在「補充說明」裡。
 
-## 安裝到 iPhone／iPad
+## 線上版加到手機主畫面（PWA）
 
 這個工具可以像 App 一樣裝在主畫面，打開時是全螢幕、沒有網址列。
 
@@ -110,7 +127,7 @@ py -3.12 -m venv .venv
 
 | 版本 | 內容 |
 |---|---|
-| 1.2.2 | 電腦版：送到歌詞字幕編輯**不必先登入**（需歌詞字幕編輯 1.0.5 以上，自動用免登入匯入；舊版仍會請您登入）；已登入時直接在畫面打開 |
+| 1.2.2 | 新增 **macOS、iPhone／iPad、Android** 版（手機原生連 Suno MCP 產生之一、之二並下載 MP3＋字幕）；電腦版送到歌詞字幕編輯**不必先登入**（需歌詞字幕編輯 1.0.5 以上）；線上版加「開啟 Suno 創作頁」、字型不再擋住畫面 |
 | 1.2.1 | 電腦版：修正 Suno 回應後面帶說明文字時誤判失敗；Suno 上已有同名歌時可勾選「接回」（不再花點數）；產生中按鈕停用，避免重複扣點數 |
 | 1.2.0 | 新增 Windows 電腦版：Suno 官方 MCP 直接產生歌曲（之一、之二）、下載 MP3＋歌詞＋字幕、送到歌詞字幕編輯上字幕、使用者權限、語音動態教學、程式內更新；線上版與電腦版都加入九種曲風選擇（附中文說明） |
 | 1.1.0 | 新增網址小圖示、主畫面圖示；可安裝到 iPhone／iPad；版本更新提示與離線開啟 |
