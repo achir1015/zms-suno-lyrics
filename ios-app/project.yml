@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.2.2"
-    CURRENT_PROJECT_VERSION: "10202"
+    MARKETING_VERSION: "1.2.3"
+    CURRENT_PROJECT_VERSION: "10203"
 targets:
   ZMSSunoLyrics:
     type: application

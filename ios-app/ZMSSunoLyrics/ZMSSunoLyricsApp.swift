@@ -42,6 +42,14 @@ final class Web: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate
             } };
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         cfg.userContentController.addUserScript(shim)
+        // 測試用：xcrun simctl launch … -sendtest → 3 秒後把 文件/Suno歌詞產生器/送歌測試/ 的 MP3＋字幕「送到歌詞字幕編輯」（模擬器驗證兩個 App 互傳）
+        if ProcessInfo.processInfo.arguments.contains("-sendtest") {
+            cfg.userContentController.addUserScript(WKUserScript(source: """
+                setTimeout(function () { window.ZSLNative.call('sendtest', 'to_editor', JSON.stringify({ name: '送歌測試 之一', artist: '測試',
+                  mp3: 'Suno歌詞產生器/送歌測試/送歌測試 之一.mp3', ass: 'Suno歌詞產生器/送歌測試/送歌測試 之一.ass', lyrics: '第一句\\n第二句' })); }, 3000);
+                window.__zslRes = window.__zslRes || function (id, ok, r) { console.log('sendtest', ok, r); };
+                """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
         view = WKWebView(frame: .zero, configuration: cfg)
         super.init()
         cfg.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "zsl")
@@ -93,10 +101,44 @@ final class Web: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate
         case "open_url":
             if let u = URL(string: s("url")), u.scheme == "https" { await MainActor.run { UIApplication.shared.open(u) } }
             return [:] as [String: Any]
+        case "to_editor": return try await toEditor(a)
         case "version":
             return ["version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0", "platform": "ios"]
         default: throw Suno.Err(msg: "沒有這個功能：\(m)")
         }
+    }
+
+    /// 送到歌詞字幕編輯（iPhone／iPad 版 1.0.6 以上）：把 MP3＋卡拉OK字幕放進 LocalServer 的一次性寄件匣，
+    /// 再用 zmslyrics://import?src=… 叫起歌詞字幕編輯；對方會馬上從 127.0.0.1 抓檔案。
+    /// 切到對方 App 後這個 App 會進背景，所以先申請背景時間，讓小伺服器撐到對方抓完（最多 2 分鐘）。
+    private func toEditor(_ a: [String: Any]) async throws -> Any {
+        let s = { (k: String) -> String in a[k] as? String ?? "" }
+        let mp3 = Web.documents.appendingPathComponent(s("mp3"))
+        guard !s("mp3").isEmpty, FileManager.default.fileExists(atPath: mp3.path) else { throw Suno.Err(msg: "找不到 MP3，請先按「下載」") }
+        var files = ["song.mp3": mp3]
+        let ass = Web.documents.appendingPathComponent(s("ass"))
+        if !s("ass").isEmpty, FileManager.default.fileExists(atPath: ass.path) { files["song.ass"] = ass }
+        let meta: [String: Any] = ["name": s("name"), "artist": s("artist"), "lyrics": s("lyrics"), "from": "Suno歌詞產生器",
+                                   "audio": "song.mp3", "ass": files["song.ass"] == nil ? "" : "song.ass", "files": files.keys.sorted()]
+        let token = UUID().uuidString.lowercased()
+        let bg = await MainActor.run { () -> UIBackgroundTaskIdentifier in
+            var id = UIBackgroundTaskIdentifier.invalid
+            id = UIApplication.shared.beginBackgroundTask(withName: "送到歌詞字幕編輯") { LocalServer.shared.withdraw(token) }
+            return id
+        }
+        var ended = false
+        let end = { DispatchQueue.main.async { if !ended && bg != .invalid { ended = true; UIApplication.shared.endBackgroundTask(bg) } } }
+        LocalServer.shared.offer(token, meta: try JSONSerialization.data(withJSONObject: meta), files: files, done: end)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { LocalServer.shared.withdraw(token) }
+        var c = URLComponents()
+        c.scheme = "zmslyrics"; c.host = "import"
+        c.queryItems = [URLQueryItem(name: "src", value: "http://127.0.0.1:\(LocalServer.shared.port)/outbox/\(token)/")]
+        let ok = await UIApplication.shared.open(c.url!)
+        if !ok {
+            LocalServer.shared.withdraw(token)
+            throw Suno.Err(msg: "這台裝置還沒有安裝「資料助秘歌詞字幕編輯」1.0.6 以上版本。請先到 https://achir1015.github.io/zms-lyrics/ios/ 安裝或更新。")
+        }
+        return ["sent": true, "subtitle": files["song.ass"] != nil]
     }
 
     static var documents: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }

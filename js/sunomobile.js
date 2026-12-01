@@ -85,10 +85,22 @@
       if (c.song_url) add('在 Suno 開啟', () => call('open_url', { url: c.song_url }));
       if (c.mp3) add('分享 MP3', () => call('share', { path: c.mp3 }).catch((e) => show(e.message, 'err')));
       if (c.ass) add('分享卡拉OK字幕', () => call('share', { path: c.ass }).catch((e) => show(e.message, 'err')));
+      if (c.mp3 && platform === 'ios') add('送到歌詞字幕編輯', () => toEditor(w, c));
       clipsBox.append(d);
     }
     $('sunoDl').hidden = !(w && (w.clips || []).some((c) => c.status === 'complete'));
     if (w && w.folder) show('檔案在：' + w.folder, 'ok');
+  }
+
+  // 送到歌詞字幕編輯（iPhone／iPad：叫起「資料助秘歌詞字幕編輯」App，它會自動匯入 MP3＋卡拉OK字幕成新歌曲並打開）
+  let platform = '';
+  async function toEditor(w, c) {
+    show(`送到歌詞字幕編輯：${w.title} ${c.label}…`);
+    try {
+      const r = await call('to_editor', { name: `${w.title} ${c.label}`, artist: w.lyricist || '', mp3: c.mp3, ass: c.ass || '',
+        lyrics: window.ZslSubtitle ? window.ZslSubtitle.lyricsPlain(w.lyrics) : w.lyrics });
+      show(r.subtitle ? `已送出「${w.title} ${c.label}」（MP3＋卡拉OK字幕）` : `已送出「${w.title} ${c.label}」（只有 MP3 與歌詞，Suno 還沒有逐字對時）`, 'ok');
+    } catch (e) { show(e.message, 'err'); }
   }
 
   // ------------------------------------------------------------ 產生（之一、之二）
@@ -214,6 +226,8 @@
     const box = $('appVer');
     let v = {};
     try { v = await call('version'); } catch (e) { return; }
+    platform = v.platform || '';
+    if (cur) renderClips(cur);
     box.textContent = `App 版本 ${v.version}（${v.platform === 'ios' ? 'iPhone／iPad' : 'Android'}）　`;
     const b = document.createElement('button'); b.className = 'copy'; b.textContent = '檢查更新'; box.append(b);
     const newer = (a, c) => { const x = a.split('.').map(Number), y = c.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };

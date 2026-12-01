@@ -14,6 +14,20 @@ final class LocalServer {
 
     var url: URL { URL(string: "http://127.0.0.1:\(port)/index.html")! }
 
+    // ------------------------------------------------------------ 送歌給歌詞字幕編輯（見 Web.toEditor）
+    // 一次性的「寄件匣」：/outbox/<隨機代號>/meta.json、song.mp3、song.ass；對方抓完會打 /outbox/<代號>/done
+    private struct Parcel { let meta: Data; let files: [String: URL]; let done: () -> Void }
+    private var parcels: [String: Parcel] = [:]
+    private let lock = NSLock()
+    func offer(_ token: String, meta: Data, files: [String: URL], done: @escaping () -> Void) {
+        lock.lock(); parcels[token] = Parcel(meta: meta, files: files, done: done); lock.unlock()
+    }
+    func withdraw(_ token: String) {
+        lock.lock(); let p = parcels.removeValue(forKey: token); lock.unlock()
+        p?.done()
+    }
+    private func parcel(_ token: String) -> Parcel? { lock.lock(); defer { lock.unlock() }; return parcels[token] }
+
     func start() {
         for p in [UInt16(48651), 48652, 48653, 0] {
             do {
@@ -85,6 +99,21 @@ final class LocalServer {
             let html = "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width'></head><body style='font-family:-apple-system;text-align:center;padding:60px 20px'><h2>✅ 已收到 Suno 授權</h2><p>正在回到 App…</p></body></html>"
             let b = Data(html.utf8)
             send(c, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(b.count)\r\nConnection: close\r\n\r\n", b)
+            return
+        }
+
+        if path.hasPrefix("/outbox/") {
+            let seg = path.split(separator: "/").map(String.init)          // ["outbox", 代號, 檔名]
+            guard seg.count == 3, let p = parcel(seg[1]) else {
+                send(c, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", nil); return
+            }
+            if seg[2] == "done" {
+                withdraw(seg[1])
+                send(c, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", nil); return
+            }
+            let body = seg[2] == "meta.json" ? p.meta : p.files[seg[2]].flatMap { try? Data(contentsOf: $0) }
+            guard let body else { send(c, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", nil); return }
+            send(c, "HTTP/1.1 200 OK\r\nContent-Type: \(Self.mime((seg[2] as NSString).pathExtension.lowercased()))\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", body)
             return
         }
 
