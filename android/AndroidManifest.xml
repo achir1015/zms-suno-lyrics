@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.achir.zmssunolyrics"
-    android:versionCode="10203"
-    android:versionName="1.2.3">
+    android:versionCode="10204"
+    android:versionName="1.2.4">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -10,6 +10,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 9 以前把 MP3 與字幕存到「下載」資料夾需要 -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
+    <!-- 「送到歌詞字幕編輯」：Android 11 起要宣告才看得到對方 App 有沒有安裝 -->
+    <queries>
+        <package android:name="com.achir.zmslyrics" />
+    </queries>
 
     <application
         android:label="@string/app_name"

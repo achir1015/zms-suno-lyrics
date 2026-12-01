@@ -1,7 +1,7 @@
 ﻿; 資料助秘Suno歌詞產生器 — Windows 安裝程式（Inno Setup 6）
 ; 建置：python tools\build_windows.py（會先打包程式再呼叫 ISCC）
 #ifndef AppVer
-  #define AppVer "1.2.3"
+  #define AppVer "1.2.4"
 #endif
 #define AppName "資料助秘Suno歌詞產生器"
 #define AppExe "ZMSSunoLyrics.exe"

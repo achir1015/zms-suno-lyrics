@@ -4,7 +4,7 @@
    每次發佈新版時，只要把 APP_VERSION 加一，管理員就會備好新倉庫，
    再由頁面詢問使用者「要不要換成新版」。
    ========================================================== */
-const APP_VERSION = '1.2.3';               // ← 發佈新版時修改這裡
+const APP_VERSION = '1.2.4';               // ← 發佈新版時修改這裡
 const CACHE = `suno-lyrics-${APP_VERSION}`;
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './favicon.ico',

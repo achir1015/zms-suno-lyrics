@@ -1,5 +1,6 @@
 package com.achir.zmssunolyrics;
 
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -75,6 +76,7 @@ final class Bridge {
                 a.runOnUiThread(() -> { try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } });
                 return new JSONObject();
             }
+            case "to_editor": return toEditor(p);
             case "version": return new JSONObject().put("version", version(a)).put("platform", "android");
             default: throw new Exception("沒有這個功能：" + m);
         }
@@ -151,6 +153,31 @@ final class Bridge {
         }
         files.edit().putString(shown, uri.toString()).apply();
         return new JSONObject().put("path", shown).put("folder", "下載/" + ROOT + "/" + folder).put("size", total);
+    }
+
+    /**
+     * 送到歌詞字幕編輯（Android 版 1.0.7 以上）：明確指定對方 App 的 IMPORT_SONG，
+     * 附上「下載」裡 MP3 與卡拉OK字幕的 content:// 網址＋暫時讀取權限；對方會馬上複製進去、建成新歌曲並打開。
+     */
+    static final String EDITOR = "com.achir.zmslyrics";
+    JSONObject toEditor(JSONObject p) throws Exception {
+        if (Build.VERSION.SDK_INT < 29) throw new Exception("Android 10 以上才能直接送；這支手機請用「分享 MP3」「分享卡拉OK字幕」傳給歌詞字幕編輯");
+        String mp3 = files.getString(p.optString("mp3"), null);
+        if (p.optString("mp3").isEmpty() || mp3 == null) throw new Exception("找不到 MP3，請先按「下載」");
+        String ass = p.optString("ass").isEmpty() ? null : files.getString(p.optString("ass"), null);
+        final Uri audio = Uri.parse(mp3);
+        final Uri sub = ass == null ? null : Uri.parse(ass);
+        final Intent i = new Intent("com.achir.zmslyrics.IMPORT_SONG").setPackage(EDITOR)
+                .putExtra(Intent.EXTRA_STREAM, audio)
+                .putExtra("name", p.optString("name")).putExtra("artist", p.optString("artist")).putExtra("lyrics", p.optString("lyrics"))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        ClipData clip = ClipData.newRawUri("song", audio);           // 用 ClipData 帶網址，讀取權限才會套用到每個檔案
+        if (sub != null) { clip.addItem(new ClipData.Item(sub)); i.putExtra("ass", sub); }
+        i.setClipData(clip);
+        if (a.getPackageManager().resolveActivity(i, 0) == null)
+            throw new Exception("這支手機還沒有安裝「資料助秘歌詞字幕編輯」1.0.7 以上版本。請先到 https://github.com/achir1015/zms-lyrics/releases/latest 下載 Android 版安裝或更新。");
+        a.runOnUiThread(() -> { try { a.startActivity(i); } catch (Exception e) { a.js("alert(" + JSONObject.quote("無法打開歌詞字幕編輯：" + e.getMessage()) + ")"); } });
+        return new JSONObject().put("sent", true).put("subtitle", sub != null);
     }
 
     JSONObject share(String path) throws Exception {

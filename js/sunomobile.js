@@ -85,7 +85,7 @@
       if (c.song_url) add('在 Suno 開啟', () => call('open_url', { url: c.song_url }));
       if (c.mp3) add('分享 MP3', () => call('share', { path: c.mp3 }).catch((e) => show(e.message, 'err')));
       if (c.ass) add('分享卡拉OK字幕', () => call('share', { path: c.ass }).catch((e) => show(e.message, 'err')));
-      if (c.mp3 && platform === 'ios') add('送到歌詞字幕編輯', () => toEditor(w, c));
+      if (c.mp3 && platform) add('送到歌詞字幕編輯', () => toEditor(w, c));
       clipsBox.append(d);
     }
     $('sunoDl').hidden = !(w && (w.clips || []).some((c) => c.status === 'complete'));
