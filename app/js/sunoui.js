@@ -31,6 +31,8 @@
         sel.value = u.models.includes(cur) ? cur : '';
       }
     }
+    if (st.connected && !pick.loaded) pickLoad();
+    else if (!st.connected) pickEmpty();
     return st;
   }
   U.refresh = refresh;
@@ -76,7 +78,7 @@
     box.append(j.state === 'error' ? '⚠ ' + j.error : j.msg || '');
     if (j.need === 'suno_login') box.append(' ', h('button', { class: 'btn sm', onclick: login }, '重新連接 Suno'));
   }
-  async function watch(jid, songId) {
+  async function watch(jid, songId, onNeed) {
     if (polling) clearTimeout(polling.t);
     const me = (polling = { jid });
     for (;;) {
@@ -87,7 +89,7 @@
       if (j.state !== 'running') {
         polling = null;
         await reloadSong(songId);
-        if (j.state === 'need_confirm') return askCredit(songId, j.need);
+        if (j.state === 'need_confirm') return onNeed ? onNeed(j) : askCredit(songId, j.need);
         if (j.state === 'done') { LY.toast(j.msg, 'ok'); refresh(true); }
         return j;
       }
@@ -286,6 +288,134 @@
   byId('lib-go').addEventListener('click', () => library());
   byId('lib-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') library(); });
   byId('lib-more').addEventListener('click', () => library(true));
+
+  // ================================================================ 四、選過去的 Suno 歌（1～2 首）→ 送到歌詞字幕編輯
+  const pick = { loaded: false, cursor: null, sel: new Map(), local: new Set() };
+  function pickEmpty() {
+    const box = byId('pick-list');
+    box.innerHTML = '';
+    box.append(h('div', { class: 'empty' }, '連接 Suno 後會列出您帳號裡的歌。', h('br'), h('br'), h('button', { class: 'btn sm', onclick: login }, '連接 Suno 帳號')));
+    byId('pick-more').hidden = true;
+    pick.loaded = false;
+  }
+  async function pickLocal() {        // 已經下載過 MP3 的歌：再送不花下載次數
+    try {
+      const rows = await LY.get('songs');
+      pick.local = new Set(rows.flatMap((r) => (r.clips || []).filter((c) => c.mp3 && !c.mp3_missing).map((c) => c.id)));
+    } catch (e) { /* 沒權限就不標 */ }
+  }
+  async function pickLoad(more) {
+    const box = byId('pick-list');
+    if (!more) { pick.cursor = null; pick.loaded = true; box.innerHTML = ''; box.append(h('div', { class: 'empty' }, h('span', { class: 'spinner' }), ' 讀取 Suno 歌曲庫…')); }
+    const q = byId('pick-q').value.trim();
+    let r;
+    try {
+      await pickLocal();
+      r = await LY.get('library', Object.assign({}, more && pick.cursor ? { cursor: pick.cursor } : {}, q ? { query: q } : {}));
+    } catch (e) { pick.loaded = false; box.innerHTML = ''; box.append(h('div', { class: 'empty' }, '⚠ ' + e.message)); return; }
+    if (!more) box.innerHTML = '';
+    const items = r.items || r.clips || [];
+    pick.cursor = r.next_cursor || null;
+    byId('pick-more').hidden = !pick.cursor;
+    if (!items.length && !more) box.append(h('div', { class: 'empty' }, q ? '找不到「' + q + '」' : 'Suno 帳號裡還沒有歌'));
+    for (const c of items) box.append(pickRow(c));
+  }
+  function localTime(t) {           // Suno 是 UTC → 本地時間到分鐘（同歌名的之一、之二靠時間分辨）
+    const d = new Date(t || '');
+    if (isNaN(d)) return (t || '').slice(0, 10);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function pickRow(c) {
+    const meta = c.metadata || {};
+    const ok = (c.status || 'complete') === 'complete';
+    const cb = h('input', { type: 'checkbox' });
+    cb.disabled = !ok;
+    cb.checked = pick.sel.has(c.id);
+    const row = h('label', { class: 'pk' + (cb.checked ? ' on' : '') + (ok ? '' : ' dis'), title: meta.style || meta.tags || '' }, cb,
+      h('img', { src: c.cover_image_url || 'assets/icon.png', alt: '', loading: 'lazy' }),
+      h('div', { style: { flex: 1, minWidth: 0 } },
+        h('div', { class: 't' }, c.title || '(無標題)'),
+        h('div', { class: 'm' }, [localTime(c.created_at), meta.duration ? LY.fmtTime(meta.duration) : '', ok ? '' : '還沒做完'].filter(Boolean).join('　')),
+        h('div', { class: 'm' }, pick.local.has(c.id) ? h('span', { class: 'tag ok' }, '已下載') : null, (meta.style || meta.tags || '').slice(0, 80))));
+    row.dataset.id = c.id;
+    cb.addEventListener('change', () => {
+      if (cb.checked && pick.sel.size >= 2) { cb.checked = false; return LY.toast('最多選 2 首（之一、之二）'); }
+      if (cb.checked) pick.sel.set(c.id, c); else pick.sel.delete(c.id);
+      row.classList.toggle('on', cb.checked);
+      pickSel();
+    });
+    return row;
+  }
+  function pickSel() {
+    const box = byId('pick-sel');
+    box.innerHTML = '';
+    const list = [...pick.sel.values()];
+    if (!list.length) box.append('還沒選歌（勾 1～2 首）');
+    else {
+      box.append('已選 ' + list.length + ' 首：');
+      list.forEach((c, i) => box.append(i ? '、' : '', h('b', {}, c.title || '(無標題)'), ' ',
+        h('button', { class: 'mini', title: '取消這首', onclick: () => { pick.sel.delete(c.id); pickChecks(); pickSel(); } }, '✕')));
+    }
+    byId('pickBtn').disabled = !list.length || !LY.can('SUB', 2);
+  }
+  function pickChecks() {
+    byId('pick-list').querySelectorAll('.pk').forEach((row) => {
+      const on = pick.sel.has(row.dataset.id);
+      row.querySelector('input').checked = on;
+      row.classList.toggle('on', on);
+    });
+  }
+  async function pickSend(confirm) {
+    // 依 Suno 產生的先後排：先做好的是之一
+    const list = [...pick.sel.values()].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    const r = await LY.api('pick_to_editor', { ids: list.map((c) => c.id), confirm, lyricist: (byId('r_lyricist') || {}).value || '' });
+    ST.show(await LY.get('song', { id: r.song }), true);
+    ST.setStatus('取用 Suno 的歌「' + list.map((c) => c.title || '(無標題)').join('」「') + '」');
+    showJob({ state: 'running', msg: '下載並送到歌詞字幕編輯…' });
+    const j = await watch(r.job, r.song, async (j) => {
+      const ok = await LY.confirm(`${j.need.labels.join('、')} 的 MP3 需要用 Suno 下載次數，每首 1 次（目前剩 ${j.need.credits ?? '?'} 次）。要下載並送到歌詞字幕編輯嗎？`, '下載並送出');
+      if (!ok) { showJob({ state: 'done', msg: '沒有下載 MP3，所以沒有送到歌詞字幕編輯。' }); return; }
+      return pickSend(true);
+    });
+    if (j && j.state === 'done' && pick.sel.size) { pick.sel.clear(); pickSel(); pickLoad(); }
+    return j;
+  }
+  byId('pickBtn').addEventListener('click', async () => {
+    const btn = byId('pickBtn');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      if (!LY.can('SUB', 2)) throw new Error('您沒有「送到歌詞字幕編輯」的權限');
+      const st = await refresh(true);
+      if (!st.connected) return login();
+      const list = [...pick.sel.values()];
+      const cost = list.filter((c) => !pick.local.has(c.id)).length;
+      const u = st.usage || {};
+      const ok = await LY.dialog({ title: '送到歌詞字幕編輯', width: '580px', body: h('div', {},
+        h('p', {}, '會取用這 ' + list.length + ' 首歌的歌名、曲風、歌詞與 MP3（含 Suno 逐字對時的卡拉OK字幕），建立成作品後送到「資料助秘歌詞字幕編輯」：'),
+        h('table', { class: 'grid' }, h('tbody', {}, h('tr', {}, h('th', {}, '歌名'), h('th', {}, '長度'), h('th', {}, '曲風'), h('th', {}, 'MP3')),
+          ...list.slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || ''))).map((c) => {
+            const m = c.metadata || {};
+            return h('tr', {}, h('td', { style: { whiteSpace: 'nowrap' } }, c.title || '(無標題)'), h('td', {}, m.duration ? LY.fmtTime(m.duration) : ''),
+              h('td', {}, (m.style || m.tags || '').slice(0, 60)), h('td', { style: { whiteSpace: 'nowrap' } }, pick.local.has(c.id) ? '已下載' : '要下載'));
+          }))),
+        h('p', { class: 'hint', style: { padding: '8px 0 0' } }, cost
+          ? `其中 ${cost} 首要下載 MP3，可能會用掉 Suno 下載次數，每首 1 次（目前剩 ${u.downloads ?? '?'} 次）。`
+          : '這幾首都已經下載過，不會用到 Suno 下載次數。')),
+      buttons: [{ label: '取消', value: false }, { label: '🎤 下載並送出', primary: true, value: true }] });
+      if (!ok) return;
+      const es = await LY.get('editor_status');
+      if (!es.installed) throw new Error('這台電腦還沒有安裝「資料助秘歌詞字幕編輯」，請到 github.com/achir1015/zms-lyrics/releases 下載安裝。');
+      if (es.running && !es.headless && !es.logged_in) LY.toast('您的歌詞字幕編輯是舊版，請在它的視窗登入，登入後會自動繼續（更新到 1.0.5 以後就不用登入）…');
+      else if (!es.running) LY.toast('正在打開歌詞字幕編輯…');
+      await pickSend(cost > 0);
+    } catch (e) { LY.err(e); } finally { pickSel(); }
+  });
+  byId('pick-go').addEventListener('click', () => pickLoad());
+  byId('pick-reload').addEventListener('click', () => { byId('pick-q').value = ''; pickLoad(); });
+  byId('pick-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') pickLoad(); });
+  byId('pick-more').addEventListener('click', () => pickLoad(true));
 
   LY.on('view', (v) => { if (v === 'works') works(); if (v === 'library') library(); });
   LY.on('home', () => {

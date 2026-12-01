@@ -257,6 +257,10 @@ def api_import_clip(h, q, body):
     return _sess(h, q).import_clip(body["id"], body.get("title") or "", bool(body.get("confirm")))
 
 
+def api_pick_to_editor(h, q, body):
+    return _sess(h, q).pick_to_editor(body.get("ids") or [], bool(body.get("confirm")), body.get("lyricist") or "")
+
+
 def api_editor_status(h, q, body):
     _sess(h, q)
     return bridge.status()

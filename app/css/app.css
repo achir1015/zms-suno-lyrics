@@ -64,7 +64,27 @@ textarea.paper.lyrics { font: 16px/1.85 "Noto Serif TC", "Microsoft JhengHei", s
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
 /* Suno */
-.suno-card { margin-top: 16px; }
+.suno-card { margin: 0; }
+/* 四、選過去的 Suno 歌（在「三」的左邊） */
+.pick-card { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.pick-card h2 small, .suno-card h2 small { font-weight: 400; }
+.pick-search { gap: 6px; flex-wrap: nowrap; }
+.pick-search .inp { flex: 1; min-width: 0; }
+.pick-list { flex: 1; min-height: 200px; max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+.pick-list .empty { color: var(--fg2); text-align: center; padding: 30px 10px; font-size: 14px; }
+.pk { display: flex; gap: 10px; align-items: center; background: var(--bg3); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; cursor: pointer; }
+.pk:hover { border-color: var(--acc); }
+.pk.on { border-color: var(--suno1); background: #2b2433; }
+.pk.dis { opacity: .5; cursor: not-allowed; }
+.pk input { width: 18px; height: 18px; flex: none; accent-color: var(--suno1); }
+.pk img { width: 46px; height: 46px; border-radius: 7px; object-fit: cover; flex: none; background: #0c1117; }
+.pk .t { font-weight: 700; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk .m { font-size: 12px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; background: #2c4a6e; margin-right: 4px; }
+.pk .tag.ok { background: #2a6b45; }
+.pick-sel { font-size: 13px; color: var(--fg2); background: var(--bg3); border-radius: 9px; padding: 7px 12px; }
+.pick-sel b { color: var(--fg); }
+@media (max-width: 1000px) { .pick-card { order: 1; } }
 .suno-acct { background: var(--bg3); border-radius: 9px; padding: 8px 12px; font-size: 13.5px; color: var(--fg2); }
 .suno-acct b { color: var(--fg); }
 .job { margin-top: 10px; padding: 10px 12px; border-radius: 9px; background: #1d2a3b; border-left: 4px solid var(--suno1); font-size: 14px; }

@@ -7,6 +7,7 @@ window.LY_LESSONS = [
     { sel: '#card-rules', do: 'view:studio', say: '第二步是創作規則，像作詞人、每句幾個字、樂器、人聲和禁用字詞，都可以自己調整。' },
     { sel: '#sheet', do: 'view:studio', say: '右邊這張歌詞箋，會顯示產生出來的歌名、曲風提示詞和分段歌詞，全部都可以直接修改。' },
     { sel: '#card-suno', do: 'view:studio', say: '第三步，按送到 Suno，一次產生之一和之二兩首歌，做好會自動下載 MP3、歌詞和字幕，最後送到歌詞字幕編輯上字幕。' },
+    { sel: '#card-pick', do: 'view:studio', say: '第四步在左邊：以前在 Suno 做過的歌，也可以勾一到兩首，程式會取用歌名、曲風、歌詞和 MP3，連同卡拉OK字幕一起送到歌詞字幕編輯。' },
   ] },
   { id: 'lyrics', title: '產生歌詞', desc: '貼素材、按一下，Claude 幫您作詞', steps: [
     { sel: '#mat-tabs', do: 'view:studio', say: '先選素材的種類。YouTube 和文章網址，因為程式不能自己去讀別的網站，請把字幕或文章內容一起貼進來。' },

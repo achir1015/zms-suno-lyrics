@@ -382,7 +382,8 @@ class Studio(Base):
         os.makedirs(d, exist_ok=True)
         return d
 
-    def _download_job(self, j, r, confirm):
+    def _download_job(self, j, r, confirm, only=None):
+        """only：只下載這幾首（歌曲代號），其他首不動，避免多花下載次數。"""
         sn = Suno(self.db, self.uid)
         clips = _json(r["clips"], [])
         folder = self._folder(r)
@@ -399,7 +400,7 @@ class Studio(Base):
         for c in clips:
             if j["cancel"]:
                 return
-            if c.get("status") != "complete":
+            if c.get("status") != "complete" or (only and c["id"] not in only):
                 continue
             label = ORDINAL[c["n"] - 1] if c["n"] <= len(ORDINAL) else "之%d" % c["n"]
             base = os.path.join(folder, "%s %s" % (name, label))
@@ -568,6 +569,69 @@ class Studio(Base):
                                                  duration=meta.get("duration"), song_url=x.get("song_url"),
                                                  image=x.get("cover_image_url"))], ensure_ascii=False)))
         return dict(song=sid, job=self.download_song(sid, confirm))
+
+    # ---------------------------------------------------------------- 4. 選過去的 Suno 歌（1～2 首）→ 下載 → 送到歌詞字幕編輯
+    def pick_to_editor(self, ids, confirm=False, lyricist=""):
+        """取用每首歌的歌名、曲風、歌詞與 MP3：已經是某個作品的歌就沿用那個作品（已下載的 MP3 不再花次數），
+        其他的依歌名建立新作品（同歌名的兩首＝之一、之二）。只下載選的這幾首，下載好就送到歌詞字幕編輯。"""
+        self.need("SUNO", 2 if confirm else 1)
+        self.need("SUB", 2)
+        ids = list(dict.fromkeys(i for i in ids or [] if re.match(r"^[0-9a-f-]{36}$", i or "")))[:2]
+        if not ids:
+            raise BizError("請先勾選 1～2 首歌")
+        sn = Suno(self.db, self.uid)
+        works, fresh = {}, {}          # 作品代號 → 選的歌；歌名 → 還沒有作品的歌
+        for cid in ids:
+            ex = None
+            for x in self.db.rows("SELECT id, owner, shared, clips FROM sl_song WHERE clips LIKE %s ORDER BY id", ('%' + cid + '%',)):
+                if (x["owner"] == self.uid or x["shared"]) and any(c.get("id") == cid for c in _json(x["clips"], [])):
+                    ex = x["id"]
+                    break
+            if ex:
+                works.setdefault(ex, []).append(cid)
+                continue
+            x = sn.call("audio-retrieve", {"id": cid})
+            if (x.get("status") or "complete") != "complete":
+                raise BizError("「%s」在 Suno 還沒做完，請等它完成再選" % (x.get("title") or cid))
+            fresh.setdefault((x.get("title") or "Untitled").strip()[:256], []).append(x)
+        for title, xs in fresh.items():
+            meta = xs[0].get("metadata") or {}
+            lyrics = meta.get("prompt") or xs[0].get("lyrics") or meta.get("lyrics") or "（Suno 沒有提供歌詞）"
+            clips = [dict(id=x["id"], n=k + 1, status="complete", title=title,
+                          duration=(x.get("metadata") or {}).get("duration"), song_url=x.get("song_url"),
+                          image=x.get("cover_image_url")) for k, x in enumerate(xs)]          # 照畫面傳來的順序（先產生的是之一）
+            sid = self.db.exec("INSERT INTO sl_song (owner, title, style, lyrics, lyricist, material_kind, status, suno_model, clips) "
+                               "VALUES (%s, %s, %s, %s, %s, 'suno', 'ready', %s, %s)",
+                               (self.uid, title, (meta.get("style") or meta.get("tags") or "")[:1000], lyrics[:5000],
+                                (lyricist or "")[:60], (meta.get("model") or "")[:30], json.dumps(clips, ensure_ascii=False)))
+            self.log("song_new", sid, "%s（從 Suno 歌曲庫選取）" % title)
+            works[sid] = [x["id"] for x in xs]
+        order = list(works.items())
+        first = order[0][0]
+        if any(j["song"] in works and j["state"] == "running" for j in JOBS.values()):
+            raise BizError("這首歌正在下載或送到歌詞字幕編輯，請等它完成")
+        return dict(song=first, songs=[s for s, _ in order],
+                    job=self._start("pick", first, lambda me, j: me._pick_job(j, order, confirm)))
+
+    def _pick_job(self, j, order, confirm):
+        msgs = []
+        for sid, ids in order:
+            if j["cancel"]:
+                return
+            r = self._song_row(sid)
+            want = set(ids)
+            have = [c for c in _json(r["clips"], []) if c["id"] in want and c.get("mp3") and os.path.isfile(c["mp3"])]
+            if len(have) < len(want):
+                self._download_job(j, r, confirm, only=want)
+                if j["state"] == "need_confirm":
+                    return
+            r = self._song_row(sid)
+            clips = [c for c in _json(r["clips"], []) if c["id"] in want and c.get("mp3") and os.path.isfile(c["mp3"])]
+            if not clips:
+                raise BizError("「%s」沒有下載到 MP3" % r["title"])
+            self._editor_job(j, r, clips)
+            msgs.append(j["msg"].replace("已送到歌詞字幕編輯：", "「%s」" % r["title"], 1))
+        j["msg"] = "已送到歌詞字幕編輯：" + "；".join(msgs)
 
     def usage(self):
         sn = Suno(self.db, self.uid)

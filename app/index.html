@@ -151,24 +151,37 @@
         </div>
         <p class="sample-note" id="sampleNote">這是示範箋，按下「產生」後會換成您的歌。歌名、曲風、歌詞都可以直接修改。</p>
       </article>
-
-      <div class="card suno-card" id="card-suno">
-        <h2>三、在 Suno 產生歌曲 <small>（風格、歌詞、歌名直接送進 Suno 的創作）</small></h2>
-        <div class="suno-acct" id="suno-acct">尚未連接 Suno</div>
-        <div class="row-l">
-          <label class="inline">模型 <select id="suno-model"><option value="">帳號預設</option></select></label>
-          <label class="inline"><input type="checkbox" id="auto-dl" checked> 做好自動下載 MP3＋歌詞＋字幕</label>
-        </div>
-        <button class="btn suno big wide" id="sunoBtn">🎵 送到 Suno 產生歌曲（一次 2 首：之一、之二）</button>
-        <div class="job" id="job" hidden></div>
-        <div class="clips" id="clips"></div>
-        <div class="row-l" id="after-acts" hidden>
-          <button class="btn" id="dlBtn">⬇ 下載 MP3＋歌詞 txt＋字幕</button>
-          <button class="btn" id="folderBtn">📂 打開資料夾</button>
-          <button class="btn primary" id="editorBtn" title="在「資料助秘歌詞字幕編輯」建立之一、之二兩首歌並放入卡拉OK字幕">🎤 送到歌詞字幕編輯上字幕</button>
-        </div>
-      </div>
     </section>
+
+    <div class="card pick-card" id="card-pick">
+      <h2>四、選過去的 Suno 歌 <small>（勾 1～2 首，送到歌詞字幕編輯上字幕）</small></h2>
+      <div class="row-l pick-search">
+        <input class="inp" id="pick-q" placeholder="搜尋歌名或曲風">
+        <button class="btn" id="pick-go">搜尋</button>
+        <button class="btn" id="pick-reload" title="重新讀取 Suno 歌曲庫">↻</button>
+      </div>
+      <div class="pick-list" id="pick-list"><div class="empty">連接 Suno 後會列出您帳號裡的歌</div></div>
+      <div style="text-align:center"><button class="btn sm" id="pick-more" hidden>載入更多</button></div>
+      <div class="pick-sel" id="pick-sel">還沒選歌</div>
+      <button class="btn primary big wide" id="pickBtn" disabled>🎤 取用歌名、曲風、歌詞與 MP3，送到歌詞字幕編輯</button>
+    </div>
+
+    <div class="card suno-card" id="card-suno">
+      <h2>三、在 Suno 產生歌曲 <small>（風格、歌詞、歌名直接送進 Suno 的創作）</small></h2>
+      <div class="suno-acct" id="suno-acct">尚未連接 Suno</div>
+      <div class="row-l">
+        <label class="inline">模型 <select id="suno-model"><option value="">帳號預設</option></select></label>
+        <label class="inline"><input type="checkbox" id="auto-dl" checked> 做好自動下載 MP3＋歌詞＋字幕</label>
+      </div>
+      <button class="btn suno big wide" id="sunoBtn">🎵 送到 Suno 產生歌曲（一次 2 首：之一、之二）</button>
+      <div class="job" id="job" hidden></div>
+      <div class="clips" id="clips"></div>
+      <div class="row-l" id="after-acts" hidden>
+        <button class="btn" id="dlBtn">⬇ 下載 MP3＋歌詞 txt＋字幕</button>
+        <button class="btn" id="folderBtn">📂 打開資料夾</button>
+        <button class="btn primary" id="editorBtn" title="在「資料助秘歌詞字幕編輯」建立之一、之二兩首歌並放入卡拉OK字幕">🎤 送到歌詞字幕編輯上字幕</button>
+      </div>
+    </div>
   </main>
 
   <!-- ================= 我的作品 ================= -->
