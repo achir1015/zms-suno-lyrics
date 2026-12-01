@@ -77,6 +77,18 @@ pre.style{font:14.5px/1.6 "Noto Sans TC",sans-serif}
 .history button{display:block;width:100%;text-align:start;margin-top:6px}
 .sacct{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14.5px}.sjob{margin-top:10px;padding:10px 12px;border-radius:10px;border-left:4px solid #ff6a3d;background:var(--soft);font-size:14.5px}.sjob.err{border-left-color:var(--seal);color:var(--seal)}.sjob.ok{border-left-color:#2a8a55}
 .sclip{display:flex;gap:10px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px}.sclip img{width:64px;height:64px;border-radius:8px;object-fit:cover;flex:none}.sclip .row{margin-top:6px}
+#sunoCard,#pickCard{margin:0}
+@media(max-width:900px){#pickCard{order:1}}
+.pk-search{flex-wrap:nowrap}.pk-search input{flex:1;min-width:0}
+.pk-list{max-height:380px;overflow-y:auto;margin-top:8px;display:flex;flex-direction:column;gap:6px;-webkit-overflow-scrolling:touch}
+.pk-list .empty{color:var(--mute);text-align:center;padding:24px 8px}
+.pk{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer;background:var(--bg)}
+.pk.on{border-color:#ff6a3d;background:var(--soft)}.pk.dis{opacity:.5}
+.pk input{width:22px;height:22px;flex:none;accent-color:#ff6a3d}
+.pk img{width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none}
+.pk .t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk .m{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk .tag{display:inline-block;font-size:11.5px;padding:0 6px;border-radius:8px;background:#2a8a55;color:#fff;margin-right:4px}
 #sunoCard select{font:inherit;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .stylepick{margin-top:12px;background:var(--soft);border-radius:12px;padding:2px 14px 12px}
 .stylepick select{width:100%;font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -236,22 +248,33 @@ footer .copy{min-height:36px}
    <p class="hint">線上版請把曲風、歌詞分別複製貼到 Suno 的 Custom 模式。想要<b>一鍵送進 Suno 產生兩首歌（之一、之二）、自動下載 MP3＋字幕、送到歌詞字幕編輯</b>，請用<a href="https://github.com/achir1015/zms-suno-lyrics/releases/latest">電腦版或手機版</a>（Suno 不允許一般網頁直接連線）。</p>
   </article>
 
-  <div class="card" id="sunoCard" hidden style="margin-top:16px">
-   <h2>三、在 Suno 產生歌曲</h2>
-   <p class="hint" style="margin-top:0">歌名、曲風、歌詞直接送進 Suno 的創作，一次產生兩首（之一、之二），做好自動下載 MP3、歌詞與字幕。</p>
-   <div class="sacct" id="sunoAcct">讀取 Suno 帳號…</div>
-   <div class="row">
-    <label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:0">模型 <select id="sunoModel"><option value="">帳號預設</option></select></label>
-    <label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:0"><input type="checkbox" id="sunoAuto" checked> 做好自動下載</label>
-   </div>
-   <button class="primary" id="sunoBtn" style="margin-top:10px;background:linear-gradient(90deg,#ff6a3d,#e5367a);border-color:transparent">🎵 送到 Suno 產生歌曲（之一、之二）</button>
-   <div class="sjob" id="sunoJob" hidden></div>
-   <div id="sunoClips"></div>
-   <div class="row"><button class="copy" id="sunoDl" hidden>⬇ 下載 MP3＋歌詞＋字幕</button></div>
-   <p class="hint">下載的檔案可以用「分享」送到「資料助秘歌詞字幕編輯」App 上字幕。</p>
-   <p class="hint" id="appVer"></p>
-  </div>
  </section>
+
+ <div class="card" id="pickCard" hidden>
+  <h2>四、選過去的 Suno 歌</h2>
+  <p class="hint" style="margin-top:0">勾 1～2 首以前在 Suno 做過的歌，取用歌名、曲風、歌詞與 MP3（含卡拉OK字幕），送到「資料助秘歌詞字幕編輯」上字幕。</p>
+  <div class="row pk-search"><input type="text" id="pickQ" placeholder="搜尋歌名或曲風" enterkeyhint="search"><button class="copy" id="pickGo">搜尋</button><button class="copy" id="pickReload" title="重新讀取">↻</button></div>
+  <div class="pk-list" id="pickList"></div>
+  <div class="row" style="justify-content:center"><button class="copy" id="pickMore" hidden>載入更多</button></div>
+  <div class="sacct" id="pickSel" style="margin-top:10px">還沒選歌（勾 1～2 首）</div>
+  <button class="primary" id="pickBtn" disabled style="margin-top:10px">🎤 取用歌名、曲風、歌詞與 MP3，送到歌詞字幕編輯</button>
+  <div class="sjob" id="pickJob" hidden></div>
+ </div>
+ <div class="card" id="sunoCard" hidden>
+  <h2>三、在 Suno 產生歌曲</h2>
+  <p class="hint" style="margin-top:0">歌名、曲風、歌詞直接送進 Suno 的創作，一次產生兩首（之一、之二），做好自動下載 MP3、歌詞與字幕。</p>
+  <div class="sacct" id="sunoAcct">讀取 Suno 帳號…</div>
+  <div class="row">
+   <label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:0">模型 <select id="sunoModel"><option value="">帳號預設</option></select></label>
+   <label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:0"><input type="checkbox" id="sunoAuto" checked> 做好自動下載</label>
+  </div>
+  <button class="primary" id="sunoBtn" style="margin-top:10px;background:linear-gradient(90deg,#ff6a3d,#e5367a);border-color:transparent">🎵 送到 Suno 產生歌曲（之一、之二）</button>
+  <div class="sjob" id="sunoJob" hidden></div>
+  <div id="sunoClips"></div>
+  <div class="row"><button class="copy" id="sunoDl" hidden>⬇ 下載 MP3＋歌詞＋字幕</button></div>
+  <p class="hint">下載的檔案可以用「分享」送到「資料助秘歌詞字幕編輯」App 上字幕。</p>
+  <p class="hint" id="appVer"></p>
+ </div>
 </main>
 
 <footer class="band" id="appFooter">

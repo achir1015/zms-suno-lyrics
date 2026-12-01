@@ -36,6 +36,7 @@
     if (!status.connected) {
       acct.append('尚未連接 Suno。');
       const b = document.createElement('button'); b.className = 'copy'; b.textContent = '連接 Suno 帳號'; b.onclick = login; acct.append(' ', b);
+      pkLoad();
       return status;
     }
     acct.append('已連接 Suno：', Object.assign(document.createElement('b'), { textContent: status.handle || '' }));
@@ -53,6 +54,7 @@
     const out = document.createElement('button'); out.className = 'copy'; out.textContent = '中斷連接';
     out.onclick = async () => { if (confirm('中斷 Suno 連接？')) { await call('logout').catch(() => 0); refresh(); } };
     acct.append(' ', out);
+    if (!pk.loaded) pkLoad();
     return status;
   }
   async function login() {
@@ -173,14 +175,14 @@
       await new Promise((r) => setTimeout(r, 10000));
     }
   }
-  async function download(w, confirmCredit) {
+  async function download(w, confirmCredit, only) {          // only：只下載這幾首（Set of 歌曲代號）
     const S = window.ZslSubtitle, folder = safe(w.title), name = safe(w.title);
     const txt = `歌曲名稱：${w.title}\n詞：${w.lyricist}\n\n【Style of Music】\n${w.style}\n\n【Lyrics】\n${w.lyrics}\n`;
     const t = await call('save_text', { folder, name: name + '.txt', text: txt });
     w.folder = t.folder || w.folder;
     const need = [];
     for (const c of w.clips) {
-      if (c.status !== 'complete') continue;
+      if (c.status !== 'complete' || (only && !only.has(c.id))) continue;
       const base = `${name} ${c.label}`;
       if (!c.mp3) {
         show(`下載 MP3（${c.label}）…`);
@@ -207,7 +209,7 @@
     }
     if (need.length && !confirmCredit) {
       let left = '?'; try { left = ((await mcp('account-usage')).suno_account || {}).download_credits_remaining; } catch (e) { /* 略過 */ }
-      if (confirm(`${need.join('、')} 的 MP3 需要用 Suno 下載次數，每首 1 次（共 ${need.length} 次，目前剩 ${left} 次）。歌詞與字幕已經存好了。要下載 MP3 嗎？`)) return download(w, true);
+      if (confirm(`${need.join('、')} 的 MP3 需要用 Suno 下載次數，每首 1 次（共 ${need.length} 次，目前剩 ${left} 次）。歌詞與字幕已經存好了。要下載 MP3 嗎？`)) return download(w, true, only);
       return show('沒有下載 MP3（之後可以按「下載」）。歌詞與字幕已存好：' + (w.folder || ''), 'ok');
     }
     show('已存好：' + (w.folder || ''), 'ok');
@@ -218,6 +220,150 @@
     try { await download(cur, false); } catch (err) { show(err.message, 'err'); } finally { e.target.disabled = false; }
   });
 
+  // ------------------------------------------------------------ 四、選過去的 Suno 歌（1～2 首）→ 下載 → 送到歌詞字幕編輯
+  // 手機一次只能叫起歌詞字幕編輯一首：之一先送，回到這個 App 時自動送之二。
+  const pk = { card: $('pickCard'), list: $('pickList'), sel: new Map(), cursor: null, loaded: false, queue: [] };
+  pk.card.hidden = false;
+  const pkShow = (msg, kind) => { const j = $('pickJob'); j.hidden = !msg; j.className = 'sjob ' + (kind || ''); j.textContent = msg || ''; };
+  const localIds = () => new Set(works().flatMap((w) => (w.clips || []).filter((c) => c.mp3).map((c) => c.id)));
+  const when = (t) => { const d = new Date(t || ''); if (isNaN(d)) return ''; const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  const byTime = (a, b) => String(a.created_at || '').localeCompare(String(b.created_at || ''));
+  function pkEmpty(msg, withLogin) {
+    pk.list.innerHTML = '';
+    const d = document.createElement('div'); d.className = 'empty'; d.textContent = msg;
+    if (withLogin) { const b = document.createElement('button'); b.className = 'copy'; b.textContent = '連接 Suno 帳號'; b.onclick = login; d.append(document.createElement('br'), b); }
+    pk.list.append(d);
+  }
+  async function pkLoad(more) {
+    if (!status.connected) { pk.loaded = false; $('pickMore').hidden = true; return pkEmpty('連接 Suno 後會列出您帳號裡的歌。', true); }
+    const q = $('pickQ').value.trim();
+    if (!more) { pk.cursor = null; pk.loaded = true; pkEmpty('讀取 Suno 歌曲庫…'); }
+    let r;
+    try {
+      const args = {};
+      if (more && pk.cursor) args.cursor = pk.cursor;
+      if (q) args.query = q;
+      r = await mcp(q ? 'library-search' : 'library-list', args);
+    } catch (e) { pk.loaded = false; return pkEmpty('⚠ ' + e.message); }
+    if (!more) pk.list.innerHTML = '';
+    const items = r.items || r.clips || [];
+    pk.cursor = r.next_cursor || null;
+    $('pickMore').hidden = !pk.cursor;
+    if (!items.length && !more) return pkEmpty(q ? `找不到「${q}」` : 'Suno 帳號裡還沒有歌');
+    const local = localIds();
+    for (const c of items) pk.list.append(pkRow(c, local));
+  }
+  function pkRow(c, local) {
+    const meta = c.metadata || {}, ok = (c.status || 'complete') === 'complete';
+    const row = document.createElement('label');
+    row.className = 'pk' + (pk.sel.has(c.id) ? ' on' : '') + (ok ? '' : ' dis');
+    row.dataset.id = c.id;
+    row.innerHTML = '<input type="checkbox"><img alt=""><div style="flex:1;min-width:0"><div class="t"></div><div class="m"></div><div class="m"></div></div>';
+    const cb = row.querySelector('input');
+    cb.checked = pk.sel.has(c.id); cb.disabled = !ok;
+    row.querySelector('img').src = c.cover_image_url || 'icons/icon-192.png';
+    row.querySelector('.t').textContent = c.title || '(無標題)';
+    const m = row.querySelectorAll('.m');
+    m[0].textContent = [when(c.created_at), meta.duration ? fmt(meta.duration) : '', ok ? '' : '還沒做完'].filter(Boolean).join('　');
+    if (local.has(c.id)) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '已下載'; m[1].append(t); }
+    m[1].append((meta.style || meta.tags || '').slice(0, 80));
+    cb.addEventListener('change', () => {
+      if (cb.checked && pk.sel.size >= 2) { cb.checked = false; return alert('最多選 2 首（之一、之二）'); }
+      if (cb.checked) pk.sel.set(c.id, c); else pk.sel.delete(c.id);
+      row.classList.toggle('on', cb.checked);
+      pkSel();
+    });
+    return row;
+  }
+  function pkSel() {
+    const box = $('pickSel'), list = [...pk.sel.values()];
+    box.innerHTML = '';
+    if (!list.length) box.append('還沒選歌（勾 1～2 首）');
+    else {
+      box.append(`已選 ${list.length} 首：`);
+      list.forEach((c, i) => {
+        if (i) box.append('、');
+        box.append(Object.assign(document.createElement('b'), { textContent: c.title || '(無標題)' }), ' ');
+        const x = document.createElement('button'); x.className = 'copy'; x.textContent = '✕'; x.style.minHeight = '30px'; x.style.padding = '0 8px';
+        x.onclick = () => { pk.sel.delete(c.id); pk.list.querySelectorAll('.pk').forEach((r) => { const on = pk.sel.has(r.dataset.id); r.querySelector('input').checked = on; r.classList.toggle('on', on); }); pkSel(); };
+        box.append(x);
+      });
+    }
+    $('pickBtn').disabled = !list.length || !platform;
+  }
+  // 選的歌 → 作品：已經在這台手機的作品就沿用（已下載的 MP3 不再花次數），其他依歌名建新作品
+  async function pkWorks(list, lyricist) {
+    const all = works(), out = new Map(), fresh = new Map();
+    for (const c of list) {
+      const w = all.find((x) => (x.clips || []).some((k) => k.id === c.id));
+      if (w) { if (!out.has(w.key)) out.set(w.key, { w, ids: [] }); out.get(w.key).ids.push(c.id); continue; }
+      const t = (c.title || 'Untitled').trim();
+      if (!fresh.has(t)) fresh.set(t, []);
+      fresh.get(t).push(c);
+    }
+    for (const [title, cs] of fresh) {
+      pkShow(`讀取「${title}」的歌詞與曲風…`);
+      const x = await mcp('audio-retrieve', { id: cs[0].id });
+      const meta = x.metadata || {}, m0 = cs[0].metadata || {};
+      const w = { key: 'suno|' + cs.map((c) => c.id).join(',') + '|' + Date.now(), title, style: meta.style || meta.tags || m0.style || m0.tags || '',
+        lyrics: meta.prompt || x.lyrics || meta.lyrics || '（Suno 沒有提供歌詞）', lyricist, created: Date.now(),
+        clips: cs.map((c, k) => ({ id: c.id, n: k + 1, label: ORD[k], status: 'complete', duration: (c.metadata || {}).duration, song_url: c.song_url, image: c.cover_image_url })) };
+      saveWork(w);
+      out.set(w.key, { w, ids: cs.map((c) => c.id) });
+    }
+    return [...out.values()];
+  }
+  async function pkSendOne(w, c) {
+    pkShow(`送到歌詞字幕編輯：${w.title} ${c.label}…`);
+    const r = await call('to_editor', { name: `${w.title} ${c.label}`, artist: w.lyricist || '', mp3: c.mp3, ass: c.ass || '',
+      lyrics: window.ZslSubtitle ? window.ZslSubtitle.lyricsPlain(w.lyrics) : w.lyrics });
+    return `「${w.title} ${c.label}」${r.subtitle ? '（MP3＋卡拉OK字幕）' : '（MP3＋歌詞，Suno 還沒有逐字對時）'}`;
+  }
+  async function pkNext() {
+    const item = pk.queue.shift();
+    if (!item) return;
+    try {
+      const done = await pkSendOne(item.w, item.c);
+      pkShow(pk.queue.length ? `已送出${done}。回到這個 App 會自動送出下一首（${pk.queue.map((q) => q.w.title + ' ' + q.c.label).join('、')}）。` : `已送出${done}，可以在歌詞字幕編輯挑特效了。`, 'ok');
+    } catch (e) { pk.queue = []; pkShow(e.message, 'err'); }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && pk.queue.length) setTimeout(pkNext, 800); });
+  $('pickBtn').addEventListener('click', async () => {
+    const b = $('pickBtn');
+    if (b.disabled) return;
+    b.disabled = true;
+    try {
+      let st = await refresh(true);
+      if (!st.connected) st = await login();
+      if (!st.connected) return;
+      const list = [...pk.sel.values()].sort(byTime);           // 先產生的是之一
+      const local = localIds(), cost = list.filter((c) => !local.has(c.id)).length;
+      const lines = list.map((c) => `・${c.title || '(無標題)'}　${(c.metadata || {}).duration ? fmt(c.metadata.duration) : ''}　${local.has(c.id) ? '已下載' : '要下載'}`).join('\n');
+      if (!confirm(`取用這 ${list.length} 首歌的歌名、曲風、歌詞與 MP3（含卡拉OK字幕），送到「資料助秘歌詞字幕編輯」：\n\n${lines}\n\n${cost ? '如果要用到 Suno 下載次數，會再問您。' : '這幾首都已經下載過，不會用到下載次數。'}`)) return;
+      const lyricist = currentSong().lyricist || '';
+      const groups = await pkWorks(list, lyricist);
+      const send = [];
+      for (const { w, ids } of groups) {
+        const want = new Set(ids);
+        if (w.clips.some((c) => want.has(c.id) && !c.mp3)) {
+          pkShow(`下載「${w.title}」的 MP3＋字幕…`);
+          await download(w, false, want);
+        }
+        renderClips(w);
+        for (const c of w.clips) if (want.has(c.id) && c.mp3) send.push({ w, c });
+      }
+      if (!send.length) return pkShow('沒有下載到 MP3，所以沒有送到歌詞字幕編輯。', 'err');
+      pk.queue = send;
+      pk.sel.clear(); pkSel();
+      await pkNext();
+      pkLoad();
+    } catch (e) { pkShow(e.message, 'err'); } finally { pkSel(); }
+  });
+  $('pickGo').addEventListener('click', () => pkLoad());
+  $('pickReload').addEventListener('click', () => { $('pickQ').value = ''; pkLoad(); });
+  $('pickQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') pkLoad(); });
+  $('pickMore').addEventListener('click', () => pkLoad(true));
+
   // 換歌（產生新歌、點歷史紀錄）時，顯示這首歌之前在 Suno 做過的之一、之二
   new MutationObserver(() => { const s = currentSong(); const w = works().find((x) => x.key.startsWith(keyOf(s))); renderClips(w || null); if (!w) show(''); })
     .observe($('outLyrics'), { childList: true, characterData: true, subtree: true });
@@ -227,6 +373,7 @@
     let v = {};
     try { v = await call('version'); } catch (e) { return; }
     platform = v.platform || '';
+    pkSel();
     if (cur) renderClips(cur);
     box.textContent = `App 版本 ${v.version}（${v.platform === 'ios' ? 'iPhone／iPad' : 'Android'}）　`;
     const b = document.createElement('button'); b.className = 'copy'; b.textContent = '檢查更新'; box.append(b);

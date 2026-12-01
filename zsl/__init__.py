@@ -1,7 +1,7 @@
 """資料助秘Suno歌詞產生器。"""
 APP_NAME = "資料助秘Suno歌詞產生器"
 APP_SHORT = "Suno歌詞產生器"
-APP_VERSION = "1.2.5"
+APP_VERSION = "1.2.6"
 APP_ID = "ZMSSunoLyrics"                  # 資料夾、執行檔、安裝檔名稱
 GITHUB_REPO = "achir1015/zms-suno-lyrics"
 AUTHOR = "吳玉柱"
